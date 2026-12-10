@@ -13,7 +13,7 @@ class GoBelApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: 'GoBel',
       theme: ThemeData(
-        primarySwatch: Colors.green,
+        colorSchemeSeed: Colors.green,
         useMaterial3: true,
       ),
       home: const HomePage(),
@@ -21,196 +21,166 @@ class GoBelApp extends StatelessWidget {
   }
 }
 
-class HomePage extends StatefulWidget {
+class HomePage extends StatelessWidget {
   const HomePage({super.key});
 
   @override
-  State<HomePage> createState() => _HomePageState();
-}
-
-class _HomePageState extends State<HomePage> {
-  final List<Map<String, dynamic>> foods = [
-    {'name': 'Masala Dosa', 'price': 60, 'hotel': 'Udupi Hotel'},
-    {'name': 'Idli Vada', 'price': 40, 'hotel': 'Udupi Hotel'},
-    {'name': 'Veg Meals', 'price': 100, 'hotel': 'Annapurna Hotel'},
-    {'name': 'Paneer Biryani', 'price': 150, 'hotel': 'Food Palace'},
-    {'name': 'Chicken Biryani', 'price': 180, 'hotel': 'Food Palace'},
-    {'name': 'Fried Rice', 'price': 120, 'hotel': 'Chinese Corner'},
-  ];
-
-  final List<Map<String, dynamic>> cart = [];
-
-  void addToCart(Map<String, dynamic> food) {
-    setState(() {
-      cart.add(food);
-    });
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('${food['name']} Cart ಗೆ ಸೇರಿಸಲಾಗಿದೆ')),
-    );
-  }
-
-  void openFoodPage() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => FoodPage(
-          foods: foods,
-          onAdd: addToCart,
-        ),
-      ),
-    );
-  }
-
-  void openCartPage() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => CartPage(cart: cart),
-      ),
-    ).then((_) => setState(() {}));
-  }
-
-  @override
   Widget build(BuildContext context) {
+    final services = [
+      ['Food Delivery', Icons.restaurant, Colors.orange],
+      ['Grocery', Icons.shopping_basket, Colors.green],
+      ['Auto & Cab', Icons.local_taxi, Colors.blue],
+      ['Parcel', Icons.local_shipping, Colors.purple],
+      ['Local Shopping', Icons.store, Colors.pink],
+      ['Jobs', Icons.work, Colors.teal],
+    ];
+
     return Scaffold(
       appBar: AppBar(
         backgroundColor: Colors.green,
         foregroundColor: Colors.white,
         title: const Text(
           'GoBel',
-          style: TextStyle(fontWeight: FontWeight.bold),
+          style: TextStyle(fontSize: 25, fontWeight: FontWeight.bold),
         ),
         actions: [
           IconButton(
-            onPressed: openCartPage,
-            icon: Badge(
-              label: Text('${cart.length}'),
-              child: const Icon(Icons.shopping_cart),
-            ),
+            onPressed: () {},
+            icon: const Icon(Icons.notifications),
           ),
         ],
       ),
       body: SingleChildScrollView(
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(25),
-              color: Colors.green.shade50,
-              child: const Column(
-                children: [
-                  Text(
-                    'ನಮಸ್ಕಾರ! GoBel ಗೆ ಸ್ವಾಗತ',
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  SizedBox(height: 8),
-                  Text('ನಿಮ್ಮ ಊರಿನ ಎಲ್ಲಾ ಸೇವೆಗಳು ಒಂದೇ App ನಲ್ಲಿ'),
-                ],
-              ),
-            ),
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  'ನಮ್ಮ ಸೇವೆಗಳು',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                  ),
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(15),
+                child: Image.asset(
+                  'assets/banners/a_bright_colorful_promotional_banner_style_app_ho.png',
+                  width: double.infinity,
+                  height: 190,
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) {
+                    return Container(
+                      height: 190,
+                      color: Colors.green.shade100,
+                      child: const Center(
+                        child: Text('GoBel – Your Local Super App'),
+                      ),
+                    );
+                  },
                 ),
               ),
             ),
-            GridView.count(
+
+            const Padding(
+              padding: EdgeInsets.all(15),
+              child: Text(
+                'ನಮಸ್ಕಾರ! GoBel ಗೆ ಸ್ವಾಗತ',
+                style: TextStyle(
+                  fontSize: 21,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 15),
+              child: Text(
+                'ನಿಮ್ಮ ಊರಿನ ಎಲ್ಲಾ ಸೇವೆಗಳು ಒಂದೇ App ನಲ್ಲಿ',
+                style: TextStyle(fontSize: 15),
+              ),
+            ),
+
+            const Padding(
+              padding: EdgeInsets.all(15),
+              child: Text(
+                'Our Services',
+                style: TextStyle(
+                  fontSize: 21,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+
+            GridView.builder(
+              padding: const EdgeInsets.all(12),
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              crossAxisCount: 2,
-              childAspectRatio: 1.3,
-              children: [
-                serviceCard(
-                  Icons.restaurant,
-                  'Food Delivery',
-                  openFoodPage,
-                ),
-                serviceCard(
-                  Icons.shopping_basket,
-                  'Grocery',
-                  () => showMessage('Grocery ಸೇವೆ ಶೀಘ್ರದಲ್ಲೇ ಬರಲಿದೆ'),
-                ),
-                serviceCard(
-                  Icons.local_taxi,
-                  'Cab Booking',
-                  () => showMessage('Cab Booking ಶೀಘ್ರದಲ್ಲೇ ಬರಲಿದೆ'),
-                ),
-                serviceCard(
-                  Icons.local_shipping,
-                  'Parcel Delivery',
-                  () => showMessage('Parcel ಸೇವೆ ಶೀಘ್ರದಲ್ಲೇ ಬರಲಿದೆ'),
-                ),
-                serviceCard(
-                  Icons.store,
-                  'Local Shopping',
-                  () => showMessage('Shopping ಸೇವೆ ಶೀಘ್ರದಲ್ಲೇ ಬರಲಿದೆ'),
-                ),
-                serviceCard(
-                  Icons.work,
-                  'Find Jobs',
-                  () => showMessage('Jobs ಸೇವೆ ಶೀಘ್ರದಲ್ಲೇ ಬರಲಿದೆ'),
-                ),
-              ],
+              itemCount: services.length,
+              gridDelegate:
+                  const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
+                childAspectRatio: 1.2,
+              ),
+              itemBuilder: (context, index) {
+                final service = services[index];
+
+                return InkWell(
+                  onTap: () {
+                    if (index == 0) {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const FoodPage(),
+                        ),
+                      );
+                    } else {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('${service[0]} – Coming Soon!'),
+                        ),
+                      );
+                    }
+                  },
+                  child: Card(
+                    elevation: 3,
+                    color: (service[2] as Color).withOpacity(0.12),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          service[1] as IconData,
+                          size: 42,
+                          color: service[2] as Color,
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          service[0] as String,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
             ),
           ],
         ),
       ),
-    );
-  }
-
-  Widget serviceCard(
-    IconData icon,
-    String title,
-    VoidCallback onTap,
-  ) {
-    return Card(
-      margin: const EdgeInsets.all(10),
-      elevation: 2,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 38, color: Colors.green),
-            const SizedBox(height: 10),
-            Text(
-              title,
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void showMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
     );
   }
 }
 
 class FoodPage extends StatelessWidget {
-  final List<Map<String, dynamic>> foods;
-  final Function(Map<String, dynamic>) onAdd;
+  const FoodPage({super.key});
 
-  const FoodPage({
-    super.key,
-    required this.foods,
-    required this.onAdd,
-  });
+  final List<String> foods = const [
+    'Masala Dosa',
+    'Idli Vada',
+    'Veg Meals',
+    'Paneer Biryani',
+    'Chicken Biryani',
+    'Fried Rice',
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -221,99 +191,27 @@ class FoodPage extends StatelessWidget {
         foregroundColor: Colors.white,
       ),
       body: ListView.builder(
+        padding: const EdgeInsets.all(12),
         itemCount: foods.length,
         itemBuilder: (context, index) {
-          final food = foods[index];
-
           return Card(
-            margin: const EdgeInsets.all(10),
             child: ListTile(
               leading: const CircleAvatar(
-                backgroundColor: Colors.green,
+                backgroundColor: Colors.orange,
                 child: Icon(Icons.restaurant, color: Colors.white),
               ),
-              title: Text(food['name']),
-              subtitle: Text('${food['hotel']} • ₹${food['price']}'),
-              trailing: ElevatedButton(
-                onPressed: () => onAdd(food),
-                child: const Text('ADD'),
+              title: Text(foods[index]),
+              subtitle: const Text('Sample food item'),
+              trailing: const Text(
+                'Add',
+                style: TextStyle(
+                  color: Colors.green,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
           );
         },
-      ),
-    );
-  }
-}
-
-class CartPage extends StatelessWidget {
-  final List<Map<String, dynamic>> cart;
-
-  const CartPage({super.key, required this.cart});
-
-  @override
-  Widget build(BuildContext context) {
-    int total = cart.fold(
-      0,
-      (sum, item) => sum + (item['price'] as int),
-    );
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('My Cart'),
-        backgroundColor: Colors.green,
-        foregroundColor: Colors.white,
-      ),
-      body: Column(
-        children: [
-          Expanded(
-            child: cart.isEmpty
-                ? const Center(child: Text('ನಿಮ್ಮ Cart ಖಾಲಿಯಾಗಿದೆ'))
-                : ListView.builder(
-                    itemCount: cart.length,
-                    itemBuilder: (context, index) {
-                      final item = cart[index];
-                      return ListTile(
-                        title: Text(item['name']),
-                        subtitle: Text(item['hotel']),
-                        trailing: Text('₹${item['price']}'),
-                      );
-                    },
-                  ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              children: [
-                Text(
-                  'Total Amount: ₹$total',
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: cart.isEmpty
-                        ? null
-                        : () {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'ಇದು Demo ಮಾತ್ರ. ನಿಜವಾದ Order ವ್ಯವಸ್ಥೆ ಇನ್ನೂ ಸಿದ್ಧವಾಗಿಲ್ಲ.',
-                                ),
-                              ),
-                            );
-                          },
-                    child: const Text('PLACE ORDER'),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }
