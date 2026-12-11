@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 
 void main() {
@@ -21,8 +22,52 @@ class GoBelApp extends StatelessWidget {
   }
 }
 
-class HomePage extends StatelessWidget {
+class HomePage extends StatefulWidget {
   const HomePage({super.key});
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  final PageController _pageController = PageController();
+
+  int currentBanner = 0;
+  Timer? bannerTimer;
+
+  final List<String> banners = [
+    'assets/banners/GoBel_Food_Delivery_Orange.png',
+    'assets/banners/GoBel_Grocery_Green.png',
+    'assets/banners/GoBel_Auto_Cab_Blue.png',
+    'assets/banners/GoBel_Local_Shopping_Purple.png',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+
+    bannerTimer = Timer.periodic(
+      const Duration(seconds: 3),
+      (timer) {
+        if (!_pageController.hasClients) return;
+
+        currentBanner = (currentBanner + 1) % banners.length;
+
+        _pageController.animateToPage(
+          currentBanner,
+          duration: const Duration(milliseconds: 600),
+          curve: Curves.easeInOut,
+        );
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    bannerTimer?.cancel();
+    _pageController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -41,7 +86,10 @@ class HomePage extends StatelessWidget {
         foregroundColor: Colors.white,
         title: const Text(
           'GoBel',
-          style: TextStyle(fontSize: 25, fontWeight: FontWeight.bold),
+          style: TextStyle(
+            fontSize: 25,
+            fontWeight: FontWeight.bold,
+          ),
         ),
         actions: [
           IconButton(
@@ -50,29 +98,77 @@ class HomePage extends StatelessWidget {
           ),
         ],
       ),
+
       body: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+
+            // AUTOMATIC BANNER SLIDER
             Padding(
               padding: const EdgeInsets.all(12),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(15),
-                child: Image.asset(
-                  'assets/banners/a_bright_colorful_promotional_banner_style_app_ho.png',
-                  width: double.infinity,
-                  height: 190,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) {
-                    return Container(
+              child: Column(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(15),
+                    child: SizedBox(
                       height: 190,
-                      color: Colors.green.shade100,
-                      child: const Center(
-                        child: Text('GoBel – Your Local Super App'),
+                      width: double.infinity,
+                      child: PageView.builder(
+                        controller: _pageController,
+                        itemCount: banners.length,
+                        onPageChanged: (index) {
+                          setState(() {
+                            currentBanner = index;
+                          });
+                        },
+                        itemBuilder: (context, index) {
+                          return Image.asset(
+                            banners[index],
+                            width: double.infinity,
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) {
+                              return Container(
+                                color: Colors.green.shade100,
+                                child: const Center(
+                                  child: Text(
+                                    'GoBel – Your Local Super App',
+                                  ),
+                                ),
+                              );
+                            },
+                          );
+                        },
                       ),
-                    );
-                  },
-                ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 12),
+
+                  // SLIDER DOTS
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: List.generate(
+                      banners.length,
+                      (index) {
+                        return AnimatedContainer(
+                          duration: const Duration(milliseconds: 300),
+                          margin: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                          ),
+                          width: currentBanner == index ? 22 : 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: currentBanner == index
+                                ? Colors.green
+                                : Colors.grey.shade400,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
               ),
             ),
 
@@ -133,7 +229,9 @@ class HomePage extends StatelessWidget {
                     } else {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
-                          content: Text('${service[0]} – Coming Soon!'),
+                          content: Text(
+                            '${service[0]} – Coming Soon!',
+                          ),
                         ),
                       );
                     }
@@ -198,7 +296,10 @@ class FoodPage extends StatelessWidget {
             child: ListTile(
               leading: const CircleAvatar(
                 backgroundColor: Colors.orange,
-                child: Icon(Icons.restaurant, color: Colors.white),
+                child: Icon(
+                  Icons.restaurant,
+                  color: Colors.white,
+                ),
               ),
               title: Text(foods[index]),
               subtitle: const Text('Sample food item'),
