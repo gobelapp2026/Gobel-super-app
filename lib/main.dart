@@ -116,18 +116,11 @@ class _HomePageState extends State<HomePage> {
   int currentBanner = 0;
   Timer? timer;
 
-  final List<Color> bannerColors = [
-    Colors.orange,
-    Colors.green,
-    Colors.blue,
-    Colors.purple,
-  ];
-
-  final List<String> bannerTexts = [
-    'Delicious Food Delivery',
-    'Fresh Grocery',
-    'Auto & Cab Booking',
-    'Local Shopping',
+  final List<String> bannerImages = [
+    'assets/banners/GoBel_Food_Delivery_Orange.png',
+    'assets/banners/GoBel_Grocery_Green.png',
+    'assets/banners/GoBel_Auto_Cab_Blue.png',
+    'assets/banners/GoBel_Local_Shopping_Purple.png',
   ];
 
   @override
@@ -137,7 +130,7 @@ class _HomePageState extends State<HomePage> {
     timer = Timer.periodic(const Duration(seconds: 3), (t) {
       if (!controller.hasClients) return;
 
-      currentBanner = (currentBanner + 1) % 4;
+      currentBanner = (currentBanner + 1) % bannerImages.length;
 
       controller.animateToPage(
         currentBanner,
@@ -194,11 +187,12 @@ class _HomePageState extends State<HomePage> {
           children: [
             const SizedBox(height: 12),
 
+            // Automatic Image Banner Slider
             SizedBox(
               height: 180,
               child: PageView.builder(
                 controller: controller,
-                itemCount: 4,
+                itemCount: bannerImages.length,
                 onPageChanged: (index) {
                   setState(() {
                     currentBanner = index;
@@ -208,18 +202,26 @@ class _HomePageState extends State<HomePage> {
                   return Container(
                     margin: const EdgeInsets.symmetric(horizontal: 12),
                     decoration: BoxDecoration(
-                      color: bannerColors[index],
                       borderRadius: BorderRadius.circular(18),
                     ),
-                    child: Center(
-                      child: Text(
-                        bannerTexts[index],
-                        style: const TextStyle(
-                          fontSize: 23,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Image.asset(
+                      bannerImages[index],
+                      width: double.infinity,
+                      height: 180,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) {
+                        return Container(
+                          color: Colors.grey.shade300,
+                          alignment: Alignment.center,
+                          child: const Text(
+                            'Banner Image Not Found',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        );
+                      },
                     ),
                   );
                 },
@@ -414,7 +416,9 @@ class FoodPage extends StatelessWidget {
                 onPressed: () {
                   onAdd(food);
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('${food.name} added to cart')),
+                    SnackBar(
+                      content: Text('${food.name} added to cart'),
+                    ),
                   );
                 },
                 child: const Text('Add'),
@@ -458,7 +462,9 @@ class _OwnerPageState extends State<OwnerPage> {
 
     if (name.isEmpty || price == null || price <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('ಸರಿಯಾದ Food Name ಮತ್ತು Price ನೀಡಿ')),
+        const SnackBar(
+          content: Text('ಸರಿಯಾದ Food Name ಮತ್ತು Price ನೀಡಿ'),
+        ),
       );
       return;
     }
@@ -472,7 +478,9 @@ class _OwnerPageState extends State<OwnerPage> {
     );
 
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Food Successfully Added!')),
+      const SnackBar(
+        content: Text('Food Successfully Added!'),
+      ),
     );
 
     nameController.clear();
