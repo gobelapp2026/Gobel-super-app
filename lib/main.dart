@@ -622,7 +622,7 @@ class _FoodPageState extends State<FoodPage> {
   }
 }
 
-// OWNER PAGE
+// // OWNER PAGE
 
 class OwnerPage extends StatefulWidget {
   final Function(FoodItem) onSave;
@@ -664,24 +664,14 @@ class _OwnerPageState extends State<OwnerPage> {
       return;
     }
 
-    final food = FoodItem(
-      name: name,
-      price: price,
-      imageUrl: imageController.text.trim(),
-      category: selectedCategory,
-    );
-
-    widget.onSave(food);
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Food added successfully!'),
+    widget.onSave(
+      FoodItem(
+        name: name,
+        price: price,
+        imageUrl: imageController.text.trim(),
+        category: selectedCategory,
       ),
     );
-
-    nameController.clear();
-    priceController.clear();
-    imageController.clear();
 
     Navigator.pop(context);
   }
@@ -714,7 +704,6 @@ class _OwnerPageState extends State<OwnerPage> {
                 fontWeight: FontWeight.bold,
               ),
             ),
-
             const SizedBox(height: 25),
 
             TextField(
@@ -722,4 +711,175 @@ class _OwnerPageState extends State<OwnerPage> {
               decoration: const InputDecoration(
                 labelText: 'Food Name',
                 border: OutlineInputBorder(),
-             
+              ),
+            ),
+            const SizedBox(height: 15),
+
+            TextField(
+              controller: priceController,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Food Price (₹)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 15),
+
+            DropdownButtonFormField<String>(
+              value: selectedCategory,
+              decoration: const InputDecoration(
+                labelText: 'Food Category',
+                border: OutlineInputBorder(),
+              ),
+              items: categories.map((category) {
+                return DropdownMenuItem(
+                  value: category,
+                  child: Text(category),
+                );
+              }).toList(),
+              onChanged: (value) {
+                if (value != null) {
+                  setState(() {
+                    selectedCategory = value;
+                  });
+                }
+              },
+            ),
+            const SizedBox(height: 15),
+
+            TextField(
+              controller: imageController,
+              decoration: const InputDecoration(
+                labelText: 'Food Image URL (Optional)',
+                hintText: 'https://example.com/food.jpg',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 25),
+
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: saveFood,
+                icon: const Icon(Icons.add),
+                label: const Text('Add Food'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// CART PAGE
+
+class CartPage extends StatelessWidget {
+  final Map<FoodItem, int> cart;
+  final double total;
+  final Function(FoodItem) onAdd;
+  final Function(FoodItem) onRemove;
+
+  const CartPage({
+    super.key,
+    required this.cart,
+    required this.total,
+    required this.onAdd,
+    required this.onRemove,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('My Cart'),
+        backgroundColor: Colors.green,
+        foregroundColor: Colors.white,
+      ),
+      body: cart.isEmpty
+          ? const Center(
+              child: Text(
+                'Your Cart is Empty',
+                style: TextStyle(fontSize: 20),
+              ),
+            )
+          : Column(
+              children: [
+                Expanded(
+                  child: ListView(
+                    children: cart.entries.map((entry) {
+                      final food = entry.key;
+                      final quantity = entry.value;
+
+                      return Card(
+                        margin: const EdgeInsets.all(8),
+                        child: ListTile(
+                          title: Text(food.name),
+                          subtitle: Text(
+                            '₹${food.price.toStringAsFixed(0)} × $quantity',
+                          ),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                icon: const Icon(Icons.remove),
+                                onPressed: () => onRemove(food),
+                              ),
+                              Text('$quantity'),
+                              IconButton(
+                                icon: const Icon(Icons.add),
+                                onPressed: () => onAdd(food),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    children: [
+                      Text(
+                        'Total: ₹${total.toStringAsFixed(2)}',
+                        style: const TextStyle(
+                          fontSize: 23,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 15),
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton(
+                          onPressed: () {
+                            showDialog(
+                              context: context,
+                              builder: (context) => AlertDialog(
+                                title: const Text('Demo Order Successful!'),
+                                content: const Text(
+                                  'This is a demo order. Online ordering is not connected yet.',
+                                ),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () {
+                                      Navigator.pop(context);
+                                      Navigator.pop(context);
+                                    },
+                                    child: const Text('OK'),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                          child: const Text('Place Demo Order'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+    );
+  }
+}
