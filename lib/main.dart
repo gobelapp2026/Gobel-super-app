@@ -5,17 +5,23 @@ void main() {
   runApp(const GoBelApp());
 }
 
+// FOOD MODEL
+
 class FoodItem {
   final String name;
   final double price;
   final String imageUrl;
+  final String category;
 
   FoodItem({
     required this.name,
     required this.price,
     this.imageUrl = '',
+    this.category = 'Other',
   });
 }
+
+// MAIN APP
 
 class GoBelApp extends StatefulWidget {
   const GoBelApp({super.key});
@@ -26,21 +32,15 @@ class GoBelApp extends StatefulWidget {
 
 class _GoBelAppState extends State<GoBelApp> {
   final List<FoodItem> foods = [
-    FoodItem(name: 'Masala Dosa', price: 60),
-    FoodItem(name: 'Idli Vada', price: 40),
-    FoodItem(name: 'Veg Meals', price: 100),
-    FoodItem(name: 'Paneer Biryani', price: 130),
-    FoodItem(name: 'Chicken Biryani', price: 160),
-    FoodItem(name: 'Fried Rice', price: 90),
+    FoodItem(name: 'Masala Dosa', price: 60, category: 'Breakfast'),
+    FoodItem(name: 'Idli Vada', price: 40, category: 'Breakfast'),
+    FoodItem(name: 'Veg Meals', price: 100, category: 'Meals'),
+    FoodItem(name: 'Paneer Biryani', price: 130, category: 'Biryani'),
+    FoodItem(name: 'Chicken Biryani', price: 160, category: 'Biryani'),
+    FoodItem(name: 'Fried Rice', price: 90, category: 'Rice'),
   ];
 
   final Map<FoodItem, int> cart = {};
-
-  void addFood(FoodItem food) {
-    setState(() {
-      foods.add(food);
-    });
-  }
 
   void addToCart(FoodItem food) {
     setState(() {
@@ -51,10 +51,10 @@ class _GoBelAppState extends State<GoBelApp> {
   void removeFromCart(FoodItem food) {
     setState(() {
       if (cart.containsKey(food)) {
-        if (cart[food] == 1) {
-          cart.remove(food);
-        } else {
+        if (cart[food]! > 1) {
           cart[food] = cart[food]! - 1;
+        } else {
+          cart.remove(food);
         }
       }
     });
@@ -68,43 +68,81 @@ class _GoBelAppState extends State<GoBelApp> {
     return amount;
   }
 
+  void openCart(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => CartPage(
+          cart: cart,
+          total: total,
+          onAdd: addToCart,
+          onRemove: removeFromCart,
+        ),
+      ),
+    ).then((_) => setState(() {}));
+  }
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'GoBel',
       theme: ThemeData(
-        colorSchemeSeed: Colors.green,
-        useMaterial3: true,
+        primarySwatch: Colors.green,
+        scaffoldBackgroundColor: Colors.white,
       ),
       home: HomePage(
         foods: foods,
-        cart: cart,
-        onAddFood: addFood,
-        onAddToCart: addToCart,
-        onRemoveFromCart: removeFromCart,
-        total: total,
+        cartCount: cart.values.fold(0, (a, b) => a + b),
+        onFoodTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => FoodPage(
+                foods: foods,
+                onAdd: addToCart,
+                onCartTap: () => openCart(context),
+                cartCount: cart.values.fold(0, (a, b) => a + b),
+              ),
+            ),
+          ).then((_) => setState(() {}));
+        },
+        onCartTap: () => openCart(context),
+        onOwnerTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => OwnerPage(
+                onSave: (food) {
+                  setState(() {
+                    foods.add(food);
+                  });
+                },
+              ),
+            ),
+          );
+        },
       ),
     );
   }
 }
 
+// HOME PAGE
+
 class HomePage extends StatefulWidget {
   final List<FoodItem> foods;
-  final Map<FoodItem, int> cart;
-  final Function(FoodItem) onAddFood;
-  final Function(FoodItem) onAddToCart;
-  final Function(FoodItem) onRemoveFromCart;
-  final double total;
+  final int cartCount;
+  final VoidCallback onFoodTap;
+  final VoidCallback onCartTap;
+  final VoidCallback onOwnerTap;
 
   const HomePage({
     super.key,
     required this.foods,
-    required this.cart,
-    required this.onAddFood,
-    required this.onAddToCart,
-    required this.onRemoveFromCart,
-    required this.total,
+    required this.cartCount,
+    required this.onFoodTap,
+    required this.onCartTap,
+    required this.onOwnerTap,
   });
 
   @override
@@ -112,11 +150,11 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  final PageController controller = PageController();
-  int currentBanner = 0;
+  final PageController pageController = PageController();
+  int currentPage = 0;
   Timer? timer;
 
-  final List<String> bannerImages = [
+  final List<String> banners = [
     'assets/banners/GoBel_Food_Delivery_Orange.png',
     'assets/banners/GoBel_Grocery_Green.png',
     'assets/banners/GoBel_Auto_Cab_Blue.png',
@@ -127,41 +165,32 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
 
-    timer = Timer.periodic(const Duration(seconds: 3), (t) {
-      if (!controller.hasClients) return;
+    timer = Timer.periodic(const Duration(seconds: 3), (timer) {
+      if (pageController.hasClients) {
+        currentPage = (currentPage + 1) % banners.length;
 
-      currentBanner = (currentBanner + 1) % bannerImages.length;
-
-      controller.animateToPage(
-        currentBanner,
-        duration: const Duration(milliseconds: 600),
-        curve: Curves.easeInOut,
-      );
+        pageController.animateToPage(
+          currentPage,
+          duration: const Duration(milliseconds: 500),
+          curve: Curves.easeInOut,
+        );
+      }
     });
   }
 
   @override
   void dispose() {
     timer?.cancel();
-    controller.dispose();
+    pageController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final services = [
-      ['Food Delivery', Icons.restaurant, Colors.orange],
-      ['Grocery', Icons.shopping_basket, Colors.green],
-      ['Auto & Cab', Icons.local_taxi, Colors.blue],
-      ['Parcel', Icons.local_shipping, Colors.purple],
-      ['Local Shopping', Icons.store, Colors.pink],
-      ['Jobs', Icons.work, Colors.teal],
-    ];
-
-    int cartCount = widget.cart.values.fold(0, (a, b) => a + b);
-
     return Scaffold(
       appBar: AppBar(
+        backgroundColor: Colors.green,
+        foregroundColor: Colors.white,
         title: const Text(
           'GoBel',
           style: TextStyle(
@@ -169,15 +198,16 @@ class _HomePageState extends State<HomePage> {
             fontWeight: FontWeight.bold,
           ),
         ),
-        backgroundColor: Colors.green,
-        foregroundColor: Colors.white,
         actions: [
           IconButton(
-            icon: Badge(
-              label: Text('$cartCount'),
-              child: const Icon(Icons.shopping_cart),
+            onPressed: widget.onCartTap,
+            icon: const Icon(Icons.shopping_cart),
+          ),
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.only(right: 15),
+              child: Text('${widget.cartCount}'),
             ),
-            onPressed: () => openCart(context),
           ),
         ],
       ),
@@ -185,158 +215,149 @@ class _HomePageState extends State<HomePage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SizedBox(height: 12),
+            const Padding(
+              padding: EdgeInsets.all(15),
+              child: Text(
+                'Welcome to GoBel!',
+                style: TextStyle(
+                  fontSize: 23,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+
+            // SEARCH BAR
+
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 15),
+              child: TextField(
+                readOnly: true,
+                onTap: widget.onFoodTap,
+                decoration: InputDecoration(
+                  hintText: 'Search food, grocery and more...',
+                  prefixIcon: const Icon(Icons.search),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(15),
+                  ),
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 20),
+
+            // BANNER SLIDER
 
             SizedBox(
               height: 180,
               child: PageView.builder(
-                controller: controller,
-                itemCount: bannerImages.length,
-                onPageChanged: (index) {
-                  setState(() {
-                    currentBanner = index;
-                  });
-                },
+                controller: pageController,
+                itemCount: banners.length,
                 itemBuilder: (context, index) {
-                  return Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 12),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: Image.asset(
-                      bannerImages[index],
-                      width: double.infinity,
-                      height: 180,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) {
-                        return Container(
-                          color: Colors.grey.shade300,
-                          alignment: Alignment.center,
-                          child: const Text(
-                            'Banner Image Not Found',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(15),
+                      child: Image.asset(
+                        banners[index],
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) {
+                          return Container(
+                            color: Colors.green.shade100,
+                            child: const Center(
+                              child: Text('GoBel Services'),
                             ),
-                          ),
-                        );
-                      },
+                          );
+                        },
+                      ),
                     ),
                   );
                 },
               ),
             ),
 
-            const SizedBox(height: 20),
-
-            const Padding(
-              padding: EdgeInsets.all(15),
-              child: Text(
-                'ನಮಸ್ಕಾರ! GoBel ಗೆ ಸ್ವಾಗತ',
-                style: TextStyle(
-                  fontSize: 21,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
+            const SizedBox(height: 25),
 
             const Padding(
               padding: EdgeInsets.symmetric(horizontal: 15),
               child: Text(
-                'ನಿಮ್ಮ ಊರಿನ ಎಲ್ಲಾ ಸೇವೆಗಳು ಒಂದೇ App ನಲ್ಲಿ',
-              ),
-            ),
-
-            const Padding(
-              padding: EdgeInsets.all(15),
-              child: Text(
                 'Our Services',
                 style: TextStyle(
-                  fontSize: 21,
+                  fontSize: 22,
                   fontWeight: FontWeight.bold,
                 ),
               ),
             ),
 
-            GridView.builder(
-              padding: const EdgeInsets.all(12),
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: services.length,
-              gridDelegate:
-                  const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-                childAspectRatio: 1.2,
-              ),
-              itemBuilder: (context, index) {
-                final service = services[index];
+            const SizedBox(height: 15),
 
-                return InkWell(
-                  onTap: () {
-                    if (index == 0) {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => FoodPage(
-                            foods: widget.foods,
-                            onAdd: widget.onAddToCart,
-                            onCart: () => openCart(context),
-                          ),
-                        ),
-                      );
-                    } else {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            '${service[0]} – Coming Soon!',
-                          ),
-                        ),
-                      );
-                    }
-                  },
-                  child: Card(
-                    color: (service[2] as Color).withOpacity(0.12),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          service[1] as IconData,
-                          size: 42,
-                          color: service[2] as Color,
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          service[0] as String,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    ),
+            // SERVICES GRID
+
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: GridView.count(
+                crossAxisCount: 3,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                crossAxisSpacing: 10,
+                mainAxisSpacing: 10,
+                children: [
+                  ServiceCard(
+                    title: 'Food Delivery',
+                    icon: Icons.restaurant,
+                    color: Colors.orange,
+                    onTap: widget.onFoodTap,
                   ),
-                );
-              },
+                  ServiceCard(
+                    title: 'Grocery',
+                    icon: Icons.shopping_basket,
+                    color: Colors.green,
+                    onTap: () => showComingSoon(context, 'Grocery'),
+                  ),
+                  ServiceCard(
+                    title: 'Auto & Cab',
+                    icon: Icons.local_taxi,
+                    color: Colors.blue,
+                    onTap: () => showComingSoon(context, 'Auto & Cab'),
+                  ),
+                  ServiceCard(
+                    title: 'Parcel',
+                    icon: Icons.local_shipping,
+                    color: Colors.purple,
+                    onTap: () => showComingSoon(context, 'Parcel'),
+                  ),
+                  ServiceCard(
+                    title: 'Local Shopping',
+                    icon: Icons.shopping_bag,
+                    color: Colors.pink,
+                    onTap: () => showComingSoon(context, 'Local Shopping'),
+                  ),
+                  ServiceCard(
+                    title: 'Jobs',
+                    icon: Icons.work,
+                    color: Colors.teal,
+                    onTap: () => showComingSoon(context, 'Jobs'),
+                  ),
+                ],
+              ),
             ),
+
+            const SizedBox(height: 25),
+
+            // HOTEL OWNER
 
             Padding(
               padding: const EdgeInsets.all(15),
               child: SizedBox(
                 width: double.infinity,
                 child: ElevatedButton.icon(
+                  onPressed: widget.onOwnerTap,
                   icon: const Icon(Icons.store),
-                  label: const Text('Hotel Owner – Add Food'),
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => OwnerPage(
-                          onAddFood: widget.onAddFood,
-                        ),
-                      ),
-                    );
-                  },
+                  label: const Text('Hotel Owner - Add Food'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.green,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.all(15),
+                  ),
                 ),
               ),
             ),
@@ -345,34 +366,77 @@ class _HomePageState extends State<HomePage> {
       ),
     );
   }
+}
 
-  void openCart(BuildContext context) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => CartPage(
-          cart: widget.cart,
-          total: widget.total,
-          onAdd: widget.onAddToCart,
-          onRemove: widget.onRemoveFromCart,
+// SERVICE CARD
+
+class ServiceCard extends StatelessWidget {
+  final String title;
+  final IconData icon;
+  final Color color;
+  final VoidCallback onTap;
+
+  const ServiceCard({
+    super.key,
+    required this.title,
+    required this.icon,
+    required this.color,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        decoration: BoxDecoration(
+          color: color.withOpacity(0.10),
+          borderRadius: BorderRadius.circular(15),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 35, color: color),
+            const SizedBox(height: 10),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 12,
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-// FOOD PAGE WITH SEARCH AND CATEGORIES
+// COMING SOON MESSAGE
+
+void showComingSoon(BuildContext context, String service) {
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text('$service service coming soon!'),
+    ),
+  );
+}
+
+// FOOD PAGE
 
 class FoodPage extends StatefulWidget {
   final List<FoodItem> foods;
   final Function(FoodItem) onAdd;
-  final VoidCallback onCart;
+  final VoidCallback onCartTap;
+  final int cartCount;
 
   const FoodPage({
     super.key,
     required this.foods,
     required this.onAdd,
-    required this.onCart,
+    required this.onCartTap,
+    required this.cartCount,
   });
 
   @override
@@ -380,8 +444,7 @@ class FoodPage extends StatefulWidget {
 }
 
 class _FoodPageState extends State<FoodPage> {
-  final TextEditingController searchController =
-      TextEditingController();
+  final TextEditingController searchController = TextEditingController();
 
   String searchText = '';
   String selectedCategory = 'All';
@@ -392,30 +455,8 @@ class _FoodPageState extends State<FoodPage> {
     'Meals',
     'Biryani',
     'Rice',
+    'Other',
   ];
-
-  bool matchesCategory(FoodItem food) {
-    final name = food.name.toLowerCase();
-
-    switch (selectedCategory) {
-      case 'Breakfast':
-        return name.contains('dosa') ||
-            name.contains('idli') ||
-            name.contains('vada');
-
-      case 'Meals':
-        return name.contains('meals');
-
-      case 'Biryani':
-        return name.contains('biryani');
-
-      case 'Rice':
-        return name.contains('rice');
-
-      default:
-        return true;
-    }
-  }
 
   @override
   void dispose() {
@@ -426,11 +467,13 @@ class _FoodPageState extends State<FoodPage> {
   @override
   Widget build(BuildContext context) {
     final filteredFoods = widget.foods.where((food) {
-      final matchesSearch = food.name
-          .toLowerCase()
-          .contains(searchText.toLowerCase());
+      final matchesSearch =
+          food.name.toLowerCase().contains(searchText.toLowerCase());
 
-      return matchesSearch && matchesCategory(food);
+      final matchesCategory = selectedCategory == 'All' ||
+          food.category == selectedCategory;
+
+      return matchesSearch && matchesCategory;
     }).toList();
 
     return Scaffold(
@@ -440,13 +483,21 @@ class _FoodPageState extends State<FoodPage> {
         foregroundColor: Colors.white,
         actions: [
           IconButton(
+            onPressed: widget.onCartTap,
             icon: const Icon(Icons.shopping_cart),
-            onPressed: widget.onCart,
+          ),
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.only(right: 15),
+              child: Text('${widget.cartCount}'),
+            ),
           ),
         ],
       ),
       body: Column(
         children: [
+          // SEARCH
+
           Padding(
             padding: const EdgeInsets.all(12),
             child: TextField(
@@ -457,16 +508,16 @@ class _FoodPageState extends State<FoodPage> {
                 });
               },
               decoration: InputDecoration(
-                hintText: 'Search Food...',
+                hintText: 'Search food...',
                 prefixIcon: const Icon(Icons.search),
                 suffixIcon: IconButton(
-                  icon: const Icon(Icons.clear),
                   onPressed: () {
                     searchController.clear();
                     setState(() {
                       searchText = '';
                     });
                   },
+                  icon: const Icon(Icons.clear),
                 ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(15),
@@ -475,29 +526,22 @@ class _FoodPageState extends State<FoodPage> {
             ),
           ),
 
+          // CATEGORIES
+
           SizedBox(
             height: 50,
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 10),
               itemCount: categories.length,
               itemBuilder: (context, index) {
                 final category = categories[index];
-                final selected = selectedCategory == category;
 
                 return Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 5,
-                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 5),
                   child: ChoiceChip(
                     label: Text(category),
-                    selected: selected,
-                    selectedColor: Colors.green,
-                    labelStyle: TextStyle(
-                      color: selected ? Colors.white : Colors.black,
-                      fontWeight: FontWeight.bold,
-                    ),
-                    onSelected: (_) {
+                    selected: selectedCategory == category,
+                    onSelected: (selected) {
                       setState(() {
                         selectedCategory = category;
                       });
@@ -508,61 +552,64 @@ class _FoodPageState extends State<FoodPage> {
             ),
           ),
 
-          const SizedBox(height: 8),
+          // FOOD LIST
 
           Expanded(
             child: filteredFoods.isEmpty
                 ? const Center(
                     child: Text(
-                      'Food Not Found!',
-                      style: TextStyle(fontSize: 18),
+                      'No Food Found',
+                      style: TextStyle(fontSize: 20),
                     ),
                   )
                 : ListView.builder(
-                    padding: const EdgeInsets.all(12),
                     itemCount: filteredFoods.length,
                     itemBuilder: (context, index) {
                       final food = filteredFoods[index];
 
                       return Card(
+                        margin: const EdgeInsets.all(10),
                         child: ListTile(
                           leading: food.imageUrl.isNotEmpty
-                              ? Image.network(
-                                  food.imageUrl,
-                                  width: 50,
-                                  height: 50,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, __, ___) =>
-                                      const Icon(
-                                    Icons.restaurant,
-                                    size: 35,
+                              ? ClipRRect(
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: Image.network(
+                                    food.imageUrl,
+                                    width: 60,
+                                    height: 60,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (context, error, stackTrace) {
+                                      return const Icon(
+                                        Icons.fastfood,
+                                        size: 40,
+                                      );
+                                    },
                                   ),
                                 )
-                              : const CircleAvatar(
-                                  backgroundColor: Colors.orange,
-                                  child: Icon(
-                                    Icons.restaurant,
-                                    color: Colors.white,
-                                  ),
+                              : const Icon(
+                                  Icons.fastfood,
+                                  size: 40,
+                                  color: Colors.green,
                                 ),
-                          title: Text(food.name),
-                          subtitle: Text(
-                            '₹${food.price.toStringAsFixed(0)}',
+                          title: Text(
+                            food.name,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
+                          subtitle: Text('₹${food.price.toStringAsFixed(0)}'),
                           trailing: ElevatedButton(
                             onPressed: () {
                               widget.onAdd(food);
 
-                              ScaffoldMessenger.of(context)
-                                  .showSnackBar(
+                              ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
-                                  content: Text(
-                                    '${food.name} added to cart',
-                                  ),
+                                  content: Text('${food.name} added to cart'),
+                                  duration: const Duration(seconds: 1),
                                 ),
                               );
                             },
-                            child: const Text('Add'),
+                            child: const Text('ADD'),
                           ),
                         ),
                       );
@@ -575,14 +622,14 @@ class _FoodPageState extends State<FoodPage> {
   }
 }
 
-// HOTEL OWNER PAGE
+// OWNER PAGE
 
 class OwnerPage extends StatefulWidget {
-  final Function(FoodItem) onAddFood;
+  final Function(FoodItem) onSave;
 
   const OwnerPage({
     super.key,
-    required this.onAddFood,
+    required this.onSave,
   });
 
   @override
@@ -594,13 +641,15 @@ class _OwnerPageState extends State<OwnerPage> {
   final priceController = TextEditingController();
   final imageController = TextEditingController();
 
-  @override
-  void dispose() {
-    nameController.dispose();
-    priceController.dispose();
-    imageController.dispose();
-    super.dispose();
-  }
+  String selectedCategory = 'Other';
+
+  final List<String> categories = [
+    'Breakfast',
+    'Meals',
+    'Biryani',
+    'Rice',
+    'Other',
+  ];
 
   void saveFood() {
     final name = nameController.text.trim();
@@ -609,29 +658,40 @@ class _OwnerPageState extends State<OwnerPage> {
     if (name.isEmpty || price == null || price <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('ಸರಿಯಾದ Food Name ಮತ್ತು Price ನೀಡಿ'),
+          content: Text('Please enter valid food name and price'),
         ),
       );
       return;
     }
 
-    widget.onAddFood(
-      FoodItem(
-        name: name,
-        price: price,
-        imageUrl: imageController.text.trim(),
-      ),
+    final food = FoodItem(
+      name: name,
+      price: price,
+      imageUrl: imageController.text.trim(),
+      category: selectedCategory,
     );
+
+    widget.onSave(food);
 
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('Food Successfully Added!'),
+        content: Text('Food added successfully!'),
       ),
     );
 
     nameController.clear();
     priceController.clear();
     imageController.clear();
+
+    Navigator.pop(context);
+  }
+
+  @override
+  void dispose() {
+    nameController.dispose();
+    priceController.dispose();
+    imageController.dispose();
+    super.dispose();
   }
 
   @override
@@ -642,15 +702,11 @@ class _OwnerPageState extends State<OwnerPage> {
         backgroundColor: Colors.green,
         foregroundColor: Colors.white,
       ),
-      body: Padding(
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Icon(
-              Icons.restaurant_menu,
-              size: 65,
-              color: Colors.green,
-            ),
             const Text(
               'Add New Food',
               style: TextStyle(
@@ -658,6 +714,7 @@ class _OwnerPageState extends State<OwnerPage> {
                 fontWeight: FontWeight.bold,
               ),
             ),
+
             const SizedBox(height: 25),
 
             TextField(
@@ -665,50 +722,4 @@ class _OwnerPageState extends State<OwnerPage> {
               decoration: const InputDecoration(
                 labelText: 'Food Name',
                 border: OutlineInputBorder(),
-              ),
-            ),
-
-            const SizedBox(height: 15),
-
-            TextField(
-              controller: priceController,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Food Price (₹)',
-                border: OutlineInputBorder(),
-              ),
-            ),
-
-            const SizedBox(height: 15),
-
-            TextField(
-              controller: imageController,
-              decoration: const InputDecoration(
-                labelText: 'Food Image URL (Optional)',
-                hintText: 'https://example.com/food.jpg',
-                border: OutlineInputBorder(),
-              ),
-            ),
-
-            const SizedBox(height: 25),
-
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: saveFood,
-                icon: const Icon(Icons.add),
-                label: const Text('Add Food'),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// CART PAGE
-
-class CartPage extends StatelessWidget {
-  final Map<FoodItem, int> cart;
-  final
+             
