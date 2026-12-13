@@ -722,5 +722,220 @@ class _OwnerPageState extends State<OwnerPage> {
               controller: priceController,
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
+              ), ),
+              decoration: const InputDecoration(
+                labelText: 'Food Price',
+                prefixText: '₹ ',
+                border: OutlineInputBorder(),
               ),
+            ),
+
+            const SizedBox(height: 15),
+
+            TextField(
+              controller: imageController,
+              decoration: const InputDecoration(
+                labelText: 'Food Image URL (Optional)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+
+            const SizedBox(height: 20),
+
+            const Text(
+              'Select Category',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+
+            const SizedBox(height: 10),
+
+            DropdownButtonFormField<String>(
+              value: selectedCategory,
+              decoration: const InputDecoration(
+                border: OutlineInputBorder(),
+              ),
+              items: categories.map((category) {
+                return DropdownMenuItem<String>(
+                  value: category,
+                  child: Text(category),
+                );
+              }).toList(),
+              onChanged: (value) {
+                if (value != null) {
+                  setState(() {
+                    selectedCategory = value;
+                  });
+                }
+              },
+            ),
+
+            const SizedBox(height: 25),
+
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: saveFood,
+                icon: const Icon(Icons.save),
+                label: const Text('SAVE FOOD'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.green,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.all(15),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// CART PAGE
+
+class CartPage extends StatefulWidget {
+  final Map<FoodItem, int> cart;
+  final double total;
+  final Function(FoodItem) onAdd;
+  final Function(FoodItem) onRemove;
+
+  const CartPage({
+    super.key,
+    required this.cart,
+    required this.total,
+    required this.onAdd,
+    required this.onRemove,
+  });
+
+  @override
+  State<CartPage> createState() => _CartPageState();
+}
+
+class _CartPageState extends State<CartPage> {
+  @override
+  Widget build(BuildContext context) {
+    final items = widget.cart.entries.toList();
+
+    double currentTotal = 0;
+
+    for (final entry in items) {
+      currentTotal += entry.key.price * entry.value;
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('My Cart'),
+        backgroundColor: Colors.green,
+        foregroundColor: Colors.white,
+      ),
+      body: items.isEmpty
+          ? const Center(
+              child: Text(
+                'Your cart is empty!',
+                style: TextStyle(fontSize: 20),
+              ),
+            )
+          : Column(
+              children: [
+                Expanded(
+                  child: ListView.builder(
+                    itemCount: items.length,
+                    itemBuilder: (context, index) {
+                      final food = items[index].key;
+                      final quantity = items[index].value;
+
+                      return Card(
+                        margin: const EdgeInsets.all(10),
+                        child: ListTile(
+                          title: Text(
+                            food.name,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          subtitle: Text(
+                            '₹${food.price.toStringAsFixed(0)} x $quantity',
+                          ),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                onPressed: () {
+                                  widget.onRemove(food);
+                                  setState(() {});
+                                },
+                                icon: const Icon(
+                                  Icons.remove_circle,
+                                  color: Colors.red,
+                                ),
+                              ),
+                              Text('$quantity'),
+                              IconButton(
+                                onPressed: () {
+                                  widget.onAdd(food);
+                                  setState(() {});
+                                },
+                                icon: const Icon(
+                                  Icons.add_circle,
+                                  color: Colors.green,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text(
+                            'Total Amount',
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          Text(
+                            '₹${currentTotal.toStringAsFixed(0)}',
+                            style: const TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.green,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 15),
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton(
+                          onPressed: () {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Order booking is coming soon!',
+                                ),
+                              ),
+                            );
+                          },
+                          child: const Text('PLACE ORDER'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+    );
+  }
+}
    
