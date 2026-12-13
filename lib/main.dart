@@ -50,23 +50,21 @@ class _GoBelAppState extends State<GoBelApp> {
 
   void removeFromCart(FoodItem food) {
     setState(() {
-      if (cart.containsKey(food)) {
-        if (cart[food]! > 1) {
-          cart[food] = cart[food]! - 1;
-        } else {
-          cart.remove(food);
-        }
+      if (!cart.containsKey(food)) return;
+
+      if (cart[food]! > 1) {
+        cart[food] = cart[food]! - 1;
+      } else {
+        cart.remove(food);
       }
     });
   }
 
   double get total {
     double amount = 0;
-
     cart.forEach((food, quantity) {
       amount += food.price * quantity;
     });
-
     return amount;
   }
 
@@ -85,11 +83,7 @@ class _GoBelAppState extends State<GoBelApp> {
           onRemove: removeFromCart,
         ),
       ),
-    ).then((_) {
-      if (mounted) {
-        setState(() {});
-      }
-    });
+    );
   }
 
   void openFoodPage(BuildContext context) {
@@ -103,11 +97,7 @@ class _GoBelAppState extends State<GoBelApp> {
           getCartCount: () => cartCount,
         ),
       ),
-    ).then((_) {
-      if (mounted) {
-        setState(() {});
-      }
-    });
+    );
   }
 
   void openOwnerPage(BuildContext context) {
@@ -166,7 +156,6 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   final PageController pageController = PageController();
-
   int currentPage = 0;
   Timer? timer;
 
@@ -181,7 +170,7 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
 
-    timer = Timer.periodic(const Duration(seconds: 3), (timer) {
+    timer = Timer.periodic(const Duration(seconds: 3), (_) {
       if (pageController.hasClients) {
         currentPage = (currentPage + 1) % banners.length;
 
@@ -242,8 +231,6 @@ class _HomePageState extends State<HomePage> {
               ),
             ),
 
-            // SEARCH BAR
-
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 15),
               child: TextField(
@@ -260,8 +247,6 @@ class _HomePageState extends State<HomePage> {
             ),
 
             const SizedBox(height: 20),
-
-            // BANNER SLIDER
 
             SizedBox(
               height: 180,
@@ -305,8 +290,6 @@ class _HomePageState extends State<HomePage> {
             ),
 
             const SizedBox(height: 15),
-
-            // SERVICES GRID
 
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -358,8 +341,6 @@ class _HomePageState extends State<HomePage> {
             ),
 
             const SizedBox(height: 25),
-
-            // HOTEL OWNER
 
             Padding(
               padding: const EdgeInsets.all(15),
@@ -430,7 +411,7 @@ class ServiceCard extends StatelessWidget {
   }
 }
 
-// COMING SOON MESSAGE
+// COMING SOON
 
 void showComingSoon(BuildContext context, String service) {
   ScaffoldMessenger.of(context).showSnackBar(
@@ -513,8 +494,6 @@ class _FoodPageState extends State<FoodPage> {
       ),
       body: Column(
         children: [
-          // SEARCH
-
           Padding(
             padding: const EdgeInsets.all(12),
             child: TextField(
@@ -543,8 +522,6 @@ class _FoodPageState extends State<FoodPage> {
             ),
           ),
 
-          // CATEGORIES
-
           SizedBox(
             height: 50,
             child: ListView.builder(
@@ -558,7 +535,7 @@ class _FoodPageState extends State<FoodPage> {
                   child: ChoiceChip(
                     label: Text(category),
                     selected: selectedCategory == category,
-                    onSelected: (selected) {
+                    onSelected: (_) {
                       setState(() {
                         selectedCategory = category;
                       });
@@ -568,8 +545,6 @@ class _FoodPageState extends State<FoodPage> {
               },
             ),
           ),
-
-          // FOOD LIST
 
           Expanded(
             child: filteredFoods.isEmpty
@@ -620,7 +595,6 @@ class _FoodPageState extends State<FoodPage> {
                           trailing: ElevatedButton(
                             onPressed: () {
                               widget.onAdd(food);
-
                               setState(() {});
 
                               ScaffoldMessenger.of(context).showSnackBar(
@@ -749,192 +723,4 @@ class _OwnerPageState extends State<OwnerPage> {
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
-              decoration: const InputDecoration(
-                labelText: 'Food Price',
-                prefixText: '₹ ',
-                border: OutlineInputBorder(),
-              ),
-            ),
-
-            const SizedBox(height: 15),
-
-            TextField(
-              controller: imageController,
-              decoration: const InputDecoration(
-                labelText: 'Food Image URL (Optional)',
-                border: OutlineInputBorder(),
-              ),
-            ),
-
-            const SizedBox(height: 15),
-
-            DropdownButtonFormField<String>(
-              value: selectedCategory,
-              decoration: const InputDecoration(
-                labelText: 'Food Category',
-                border: OutlineInputBorder(),
-              ),
-              items: categories.map((category) {
-                return DropdownMenuItem<String>(
-                  value: category,
-                  child: Text(category),
-                );
-              }).toList(),
-              onChanged: (value) {
-                if (value != null) {
-                  setState(() {
-                    selectedCategory = value;
-                  });
-                }
-              },
-            ),
-
-            const SizedBox(height: 25),
-
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: saveFood,
-                icon: const Icon(Icons.save),
-                label: const Text('Save Food'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.green,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.all(15),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// CART PAGE
-
-class CartPage extends StatefulWidget {
-  final Map<FoodItem, int> cart;
-  final double total;
-  final Function(FoodItem) onAdd;
-  final Function(FoodItem) onRemove;
-
-  const CartPage({
-    super.key,
-    required this.cart,
-    required this.total,
-    required this.onAdd,
-    required this.onRemove,
-  });
-
-  @override
-  State<CartPage> createState() => _CartPageState();
-}
-
-class _CartPageState extends State<CartPage> {
-  double get currentTotal {
-    double amount = 0;
-
-    widget.cart.forEach((food, quantity) {
-      amount += food.price * quantity;
-    });
-
-    return amount;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final items = widget.cart.entries.toList();
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('My Cart'),
-        backgroundColor: Colors.green,
-        foregroundColor: Colors.white,
-      ),
-      body: items.isEmpty
-          ? const Center(
-              child: Text(
-                'Your cart is empty!',
-                style: TextStyle(fontSize: 20),
-              ),
-            )
-          : Column(
-              children: [
-                Expanded(
-                  child: ListView.builder(
-                    itemCount: items.length,
-                    itemBuilder: (context, index) {
-                      final food = items[index].key;
-                      final quantity = items[index].value;
-
-                      return Card(
-                        margin: const EdgeInsets.all(10),
-                        child: ListTile(
-                          title: Text(food.name),
-                          subtitle: Text(
-                            '₹${food.price.toStringAsFixed(0)} x $quantity',
-                          ),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              IconButton(
-                                onPressed: () {
-                                  widget.onRemove(food);
-                                  setState(() {});
-                                },
-                                icon: const Icon(Icons.remove_circle_outline),
-                              ),
-                              Text('$quantity'),
-                              IconButton(
-                                onPressed: () {
-                                  widget.onAdd(food);
-                                  setState(() {});
-                                },
-                                icon: const Icon(
-                                  Icons.add_circle_outline,
-                                  color: Colors.green,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    children: [
-                      Text(
-                        'Total: ₹${currentTotal.toStringAsFixed(0)}',
-                        style: const TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 15),
-                      SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton(
-                          onPressed: () {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'Order booking feature coming soon!',
-                                ),
-                              ),
-                            );
-                          },
-                          child: const Text('Place Order'),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-    );
-  }
-}
+   
