@@ -305,8 +305,13 @@ class _HomePageState extends State<HomePage> {
                     title: 'Food Delivery',
                     icon: Icons.restaurant,
                     color: Colors.orange,
-                    onTap: widget.onFoodTap,
-                  ),
+                    onTap: () {
+  ScaffoldMessenger.of(context).showSnackBar(
+    const SnackBar(
+      content: Text('Food button working'),
+    ),
+  );
+},
                   ServiceCard(
                     title: 'Grocery',
                     icon: Icons.shopping_basket,
