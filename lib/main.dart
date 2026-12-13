@@ -62,10 +62,16 @@ class _GoBelAppState extends State<GoBelApp> {
 
   double get total {
     double amount = 0;
+
     cart.forEach((food, quantity) {
       amount += food.price * quantity;
     });
+
     return amount;
+  }
+
+  int get cartCount {
+    return cart.values.fold(0, (a, b) => a + b);
   }
 
   void openCart(BuildContext context) {
@@ -79,7 +85,44 @@ class _GoBelAppState extends State<GoBelApp> {
           onRemove: removeFromCart,
         ),
       ),
-    ).then((_) => setState(() {}));
+    ).then((_) {
+      if (mounted) {
+        setState(() {});
+      }
+    });
+  }
+
+  void openFoodPage(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => FoodPage(
+          foods: foods,
+          onAdd: addToCart,
+          onCartTap: () => openCart(context),
+          getCartCount: () => cartCount,
+        ),
+      ),
+    ).then((_) {
+      if (mounted) {
+        setState(() {});
+      }
+    });
+  }
+
+  void openOwnerPage(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => OwnerPage(
+          onSave: (food) {
+            setState(() {
+              foods.add(food);
+            });
+          },
+        ),
+      ),
+    );
   }
 
   @override
@@ -92,36 +135,10 @@ class _GoBelAppState extends State<GoBelApp> {
         scaffoldBackgroundColor: Colors.white,
       ),
       home: HomePage(
-        foods: foods,
-        cartCount: cart.values.fold(0, (a, b) => a + b),
-        onFoodTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => FoodPage(
-                foods: foods,
-                onAdd: addToCart,
-                onCartTap: () => openCart(context),
-                cartCount: cart.values.fold(0, (a, b) => a + b),
-              ),
-            ),
-          ).then((_) => setState(() {}));
-        },
+        cartCount: cartCount,
+        onFoodTap: () => openFoodPage(context),
         onCartTap: () => openCart(context),
-        onOwnerTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => OwnerPage(
-                onSave: (food) {
-                  setState(() {
-                    foods.add(food);
-                  });
-                },
-              ),
-            ),
-          );
-        },
+        onOwnerTap: () => openOwnerPage(context),
       ),
     );
   }
@@ -130,7 +147,6 @@ class _GoBelAppState extends State<GoBelApp> {
 // HOME PAGE
 
 class HomePage extends StatefulWidget {
-  final List<FoodItem> foods;
   final int cartCount;
   final VoidCallback onFoodTap;
   final VoidCallback onCartTap;
@@ -138,7 +154,6 @@ class HomePage extends StatefulWidget {
 
   const HomePage({
     super.key,
-    required this.foods,
     required this.cartCount,
     required this.onFoodTap,
     required this.onCartTap,
@@ -151,6 +166,7 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   final PageController pageController = PageController();
+
   int currentPage = 0;
   Timer? timer;
 
@@ -305,13 +321,8 @@ class _HomePageState extends State<HomePage> {
                     title: 'Food Delivery',
                     icon: Icons.restaurant,
                     color: Colors.orange,
-                    onTap: () {
-  ScaffoldMessenger.of(context).showSnackBar(
-    const SnackBar(
-      content: Text('Food button working'),
-    ),
-  );
-},
+                    onTap: widget.onFoodTap,
+                  ),
                   ServiceCard(
                     title: 'Grocery',
                     icon: Icons.shopping_basket,
@@ -393,6 +404,7 @@ class ServiceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
+      borderRadius: BorderRadius.circular(15),
       child: Container(
         decoration: BoxDecoration(
           color: color.withOpacity(0.10),
@@ -434,14 +446,14 @@ class FoodPage extends StatefulWidget {
   final List<FoodItem> foods;
   final Function(FoodItem) onAdd;
   final VoidCallback onCartTap;
-  final int cartCount;
+  final int Function() getCartCount;
 
   const FoodPage({
     super.key,
     required this.foods,
     required this.onAdd,
     required this.onCartTap,
-    required this.cartCount,
+    required this.getCartCount,
   });
 
   @override
@@ -494,7 +506,7 @@ class _FoodPageState extends State<FoodPage> {
           Center(
             child: Padding(
               padding: const EdgeInsets.only(right: 15),
-              child: Text('${widget.cartCount}'),
+              child: Text('${widget.getCartCount()}'),
             ),
           ),
         ],
@@ -602,10 +614,14 @@ class _FoodPageState extends State<FoodPage> {
                               fontWeight: FontWeight.bold,
                             ),
                           ),
-                          subtitle: Text('₹${food.price.toStringAsFixed(0)}'),
+                          subtitle: Text(
+                            '₹${food.price.toStringAsFixed(0)}',
+                          ),
                           trailing: ElevatedButton(
                             onPressed: () {
                               widget.onAdd(food);
+
+                              setState(() {});
 
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
@@ -627,7 +643,7 @@ class _FoodPageState extends State<FoodPage> {
   }
 }
 
-// // OWNER PAGE
+// OWNER PAGE
 
 class OwnerPage extends StatefulWidget {
   final Function(FoodItem) onSave;
@@ -678,6 +694,12 @@ class _OwnerPageState extends State<OwnerPage> {
       ),
     );
 
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Food added successfully!'),
+      ),
+    );
+
     Navigator.pop(context);
   }
 
@@ -709,182 +731,9 @@ class _OwnerPageState extends State<OwnerPage> {
                 fontWeight: FontWeight.bold,
               ),
             ),
+
             const SizedBox(height: 25),
 
             TextField(
               controller: nameController,
-              decoration: const InputDecoration(
-                labelText: 'Food Name',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 15),
-
-            TextField(
-              controller: priceController,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Food Price (₹)',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 15),
-
-            DropdownButtonFormField<String>(
-              value: selectedCategory,
-              decoration: const InputDecoration(
-                labelText: 'Food Category',
-                border: OutlineInputBorder(),
-              ),
-              items: categories.map((category) {
-                return DropdownMenuItem(
-                  value: category,
-                  child: Text(category),
-                );
-              }).toList(),
-              onChanged: (value) {
-                if (value != null) {
-                  setState(() {
-                    selectedCategory = value;
-                  });
-                }
-              },
-            ),
-            const SizedBox(height: 15),
-
-            TextField(
-              controller: imageController,
-              decoration: const InputDecoration(
-                labelText: 'Food Image URL (Optional)',
-                hintText: 'https://example.com/food.jpg',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 25),
-
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: saveFood,
-                icon: const Icon(Icons.add),
-                label: const Text('Add Food'),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// CART PAGE
-
-class CartPage extends StatelessWidget {
-  final Map<FoodItem, int> cart;
-  final double total;
-  final Function(FoodItem) onAdd;
-  final Function(FoodItem) onRemove;
-
-  const CartPage({
-    super.key,
-    required this.cart,
-    required this.total,
-    required this.onAdd,
-    required this.onRemove,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('My Cart'),
-        backgroundColor: Colors.green,
-        foregroundColor: Colors.white,
-      ),
-      body: cart.isEmpty
-          ? const Center(
-              child: Text(
-                'Your Cart is Empty',
-                style: TextStyle(fontSize: 20),
-              ),
-            )
-          : Column(
-              children: [
-                Expanded(
-                  child: ListView(
-                    children: cart.entries.map((entry) {
-                      final food = entry.key;
-                      final quantity = entry.value;
-
-                      return Card(
-                        margin: const EdgeInsets.all(8),
-                        child: ListTile(
-                          title: Text(food.name),
-                          subtitle: Text(
-                            '₹${food.price.toStringAsFixed(0)} × $quantity',
-                          ),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              IconButton(
-                                icon: const Icon(Icons.remove),
-                                onPressed: () => onRemove(food),
-                              ),
-                              Text('$quantity'),
-                              IconButton(
-                                icon: const Icon(Icons.add),
-                                onPressed: () => onAdd(food),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    children: [
-                      Text(
-                        'Total: ₹${total.toStringAsFixed(2)}',
-                        style: const TextStyle(
-                          fontSize: 23,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 15),
-                      SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton(
-                          onPressed: () {
-                            showDialog(
-                              context: context,
-                              builder: (context) => AlertDialog(
-                                title: const Text('Demo Order Successful!'),
-                                content: const Text(
-                                  'This is a demo order. Online ordering is not connected yet.',
-                                ),
-                                actions: [
-                                  TextButton(
-                                    onPressed: () {
-                                      Navigator.pop(context);
-                                      Navigator.pop(context);
-                                    },
-                                    child: const Text('OK'),
-                                  ),
-                                ],
-                              ),
-                            );
-                          },
-                          child: const Text('Place Demo Order'),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-    );
-  }
-}
+              decoration: const
