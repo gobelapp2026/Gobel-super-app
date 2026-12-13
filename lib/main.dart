@@ -724,4 +724,70 @@ class _OwnerPageState extends State<OwnerPage> {
               controller: imageController,
               decoration: const InputDecoration(
                 labelText: 'Food Image URL',
-      
+      border: OutlineInputBorder(),
+              ),
+            ),
+
+            const SizedBox(height: 15),
+
+            DropdownButtonFormField<String>(
+              value: selectedCategory,
+              decoration: const InputDecoration(
+                labelText: 'Food Category',
+                border: OutlineInputBorder(),
+              ),
+              items: const [
+                DropdownMenuItem(
+                  value: 'Breakfast',
+                  child: Text('Breakfast'),
+                ),
+                DropdownMenuItem(
+                  value: 'Lunch',
+                  child: Text('Lunch'),
+                ),
+                DropdownMenuItem(
+                  value: 'Snacks',
+                  child: Text('Snacks'),
+                ),
+              ],
+              onChanged: (value) {
+                if (value != null) {
+                  setState(() {
+                    selectedCategory = value;
+                  });
+                }
+              },
+            ),
+
+            const SizedBox(height: 25),
+
+            SizedBox(
+              width: double.infinity,
+              height: 50,
+              child: ElevatedButton.icon(
+                onPressed: saveFood,
+                icon: const Icon(Icons.save),
+                label: const Text('SAVE FOOD'),
+              ),
+            ),
+
+            const SizedBox(height: 15),
+
+            const Text(
+              'Note: This is a demo owner page. Food details are not saved permanently.',
+              style: TextStyle(color: Colors.grey),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    nameController.dispose();
+    priceController.dispose();
+    imageController.dispose();
+    super.dispose();
+  }
+}
