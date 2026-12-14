@@ -95,12 +95,8 @@ class _GoBelAppState extends State<GoBelApp> {
   Widget build(BuildContext context) {
     final List<Widget> pages = [
       HomePage(
-        onFoodTap: () {
-          setState(() => selectedIndex = 1);
-        },
-        onCartTap: () {
-          setState(() => selectedIndex = 2);
-        },
+        onFoodTap: () => setState(() => selectedIndex = 1),
+        onCartTap: () => setState(() => selectedIndex = 2),
         cartCount: cartCount,
       ),
       FoodPage(
@@ -262,9 +258,7 @@ class _HomePageState extends State<HomePage> {
                 ),
               ],
             ),
-
             const SizedBox(height: 20),
-
             const Text(
               'Welcome to GoBel!',
               style: TextStyle(
@@ -272,9 +266,7 @@ class _HomePageState extends State<HomePage> {
                 fontWeight: FontWeight.bold,
               ),
             ),
-
             const SizedBox(height: 15),
-
             SizedBox(
               height: 170,
               child: PageView.builder(
@@ -310,9 +302,7 @@ class _HomePageState extends State<HomePage> {
                 },
               ),
             ),
-
             const SizedBox(height: 10),
-
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: List.generate(
@@ -330,9 +320,7 @@ class _HomePageState extends State<HomePage> {
                 ),
               ),
             ),
-
             const SizedBox(height: 25),
-
             const Text(
               'Our Services',
               style: TextStyle(
@@ -340,9 +328,7 @@ class _HomePageState extends State<HomePage> {
                 fontWeight: FontWeight.bold,
               ),
             ),
-
             const SizedBox(height: 15),
-
             GridView.count(
               crossAxisCount: 2,
               shrinkWrap: true,
@@ -389,9 +375,7 @@ class _HomePageState extends State<HomePage> {
                 ),
               ],
             ),
-
             const SizedBox(height: 25),
-
             const Text(
               'GoBel - One App, Many Services!',
               style: TextStyle(
@@ -507,7 +491,6 @@ class _FoodPageState extends State<FoodPage> {
               ),
             ),
           ),
-
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: TextField(
@@ -524,9 +507,7 @@ class _FoodPageState extends State<FoodPage> {
               ),
             ),
           ),
-
           const SizedBox(height: 12),
-
           SizedBox(
             height: 45,
             child: ListView.builder(
@@ -550,9 +531,7 @@ class _FoodPageState extends State<FoodPage> {
               },
             ),
           ),
-
           const SizedBox(height: 10),
-
           Expanded(
             child: filteredFoods.isEmpty
                 ? const Center(child: Text('No food found'))
@@ -567,17 +546,32 @@ class _FoodPageState extends State<FoodPage> {
                           vertical: 7,
                         ),
                         child: ListTile(
+                          contentPadding: const EdgeInsets.all(8),
                           leading: ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(10),
                             child: Image.network(
                               food.image,
-                              width: 65,
-                              height: 65,
+                              width: 85,
+                              height: 85,
                               fit: BoxFit.cover,
+                              loadingBuilder:
+                                  (context, child, loadingProgress) {
+                                if (loadingProgress == null) {
+                                  return child;
+                                }
+
+                                return const SizedBox(
+                                  width: 85,
+                                  height: 85,
+                                  child: Center(
+                                    child: CircularProgressIndicator(),
+                                  ),
+                                );
+                              },
                               errorBuilder: (context, error, stackTrace) {
                                 return const SizedBox(
-                                  width: 65,
-                                  height: 65,
+                                  width: 85,
+                                  height: 85,
                                   child: Icon(Icons.fastfood, size: 35),
                                 );
                               },
@@ -693,207 +687,10 @@ class _OwnerPageState extends State<OwnerPage> {
                 fontWeight: FontWeight.bold,
               ),
             ),
-
             const SizedBox(height: 20),
-
             TextField(
               controller: nameController,
               decoration: const InputDecoration(
                 labelText: 'Food Name',
                 border: OutlineInputBorder(),
-              ),
-            ),
-
-            const SizedBox(height: 15),
-
-            TextField(
-              controller: priceController,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              decoration: const InputDecoration(
-                labelText: 'Food Price',
-                prefixText: '₹ ',
-                border: OutlineInputBorder(),
-              ),
-            ),
-
-            const SizedBox(height: 15),
-
-            TextField(
-              controller: imageController,
-              decoration: const InputDecoration(
-                labelText: 'Food Image URL',
-      border: OutlineInputBorder(),
-              ),
-            ),
-
-            const SizedBox(height: 15),
-
-            DropdownButtonFormField<String>(
-              value: selectedCategory,
-              decoration: const InputDecoration(
-                labelText: 'Food Category',
-                border: OutlineInputBorder(),
-              ),
-              items: const [
-                DropdownMenuItem(
-                  value: 'Breakfast',
-                  child: Text('Breakfast'),
-                ),
-                DropdownMenuItem(
-                  value: 'Lunch',
-                  child: Text('Lunch'),
-                ),
-                DropdownMenuItem(
-                  value: 'Snacks',
-                  child: Text('Snacks'),
-                ),
-              ],
-              onChanged: (value) {
-                if (value != null) {
-                  setState(() {
-                    selectedCategory = value;
-                  });
-                }
-              },
-            ),
-
-            const SizedBox(height: 25),
-
-            SizedBox(
-              width: double.infinity,
-              height: 50,
-              child: ElevatedButton.icon(
-                onPressed: saveFood,
-                icon: const Icon(Icons.save),
-                label: const Text('SAVE FOOD'),
-              ),
-            ),
-
-            const SizedBox(height: 15),
-
-            const Text(
-              'Note: This is a demo owner page. Food details are not saved permanently.',
-              style: TextStyle(color: Colors.grey),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  @override
-  void dispose() {
-    nameController.dispose();
-    priceController.dispose();
-    imageController.dispose();
-    super.dispose();
-  }
-}
-// CART PAGE
-
-class CartPage extends StatelessWidget {
-  final Map<FoodItem, int> cart;
-  final Function(FoodItem) onAdd;
-  final Function(FoodItem) onRemove;
-
-  const CartPage({
-    super.key,
-    required this.cart,
-    required this.onAdd,
-    required this.onRemove,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    double total = 0;
-
-    cart.forEach((food, quantity) {
-      total += food.price * quantity;
-    });
-
-    return SafeArea(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Padding(
-            padding: EdgeInsets.all(16),
-            child: Text(
-              'My Cart',
-              style: TextStyle(
-                fontSize: 25,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-          Expanded(
-            child: cart.isEmpty
-                ? const Center(
-                    child: Text(
-                      'Your cart is empty',
-                      style: TextStyle(fontSize: 18),
-                    ),
-                  )
-                : ListView(
-                    children: cart.entries.map((entry) {
-                      final food = entry.key;
-                      final quantity = entry.value;
-
-                      return ListTile(
-                        title: Text(food.name),
-                        subtitle: Text(
-                          '₹${food.price.toStringAsFixed(0)} × $quantity',
-                        ),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              onPressed: () => onRemove(food),
-                              icon: const Icon(Icons.remove),
-                            ),
-                            Text('$quantity'),
-                            IconButton(
-                              onPressed: () => onAdd(food),
-                              icon: const Icon(Icons.add),
-                            ),
-                          ],
-                        ),
-                      );
-                    }).toList(),
-                  ),
-          ),
-          if (cart.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                children: [
-                  Text(
-                    'Total: ₹${total.toStringAsFixed(0)}',
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 15),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Order feature coming soon!'),
-                          ),
-                        );
-                      },
-                      child: const Text('PLACE ORDER'),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
+         
