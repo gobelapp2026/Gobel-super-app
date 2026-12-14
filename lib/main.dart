@@ -93,7 +93,7 @@ class _GoBelAppState extends State<GoBelApp> {
 
   @override
   Widget build(BuildContext context) {
-    final pages = [
+    final List<Widget> pages = [
       HomePage(
         onFoodTap: () {
           setState(() => selectedIndex = 1);
@@ -789,5 +789,111 @@ class _OwnerPageState extends State<OwnerPage> {
     priceController.dispose();
     imageController.dispose();
     super.dispose();
+  }
+}
+// CART PAGE
+
+class CartPage extends StatelessWidget {
+  final Map<FoodItem, int> cart;
+  final Function(FoodItem) onAdd;
+  final Function(FoodItem) onRemove;
+
+  const CartPage({
+    super.key,
+    required this.cart,
+    required this.onAdd,
+    required this.onRemove,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    double total = 0;
+
+    cart.forEach((food, quantity) {
+      total += food.price * quantity;
+    });
+
+    return SafeArea(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: Text(
+              'My Cart',
+              style: TextStyle(
+                fontSize: 25,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+          Expanded(
+            child: cart.isEmpty
+                ? const Center(
+                    child: Text(
+                      'Your cart is empty',
+                      style: TextStyle(fontSize: 18),
+                    ),
+                  )
+                : ListView(
+                    children: cart.entries.map((entry) {
+                      final food = entry.key;
+                      final quantity = entry.value;
+
+                      return ListTile(
+                        title: Text(food.name),
+                        subtitle: Text(
+                          '₹${food.price.toStringAsFixed(0)} × $quantity',
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              onPressed: () => onRemove(food),
+                              icon: const Icon(Icons.remove),
+                            ),
+                            Text('$quantity'),
+                            IconButton(
+                              onPressed: () => onAdd(food),
+                              icon: const Icon(Icons.add),
+                            ),
+                          ],
+                        ),
+                      );
+                    }).toList(),
+                  ),
+          ),
+          if (cart.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                children: [
+                  Text(
+                    'Total: ₹${total.toStringAsFixed(0)}',
+                    style: const TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 15),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: () {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Order feature coming soon!'),
+                          ),
+                        );
+                      },
+                      child: const Text('PLACE ORDER'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
   }
 }
