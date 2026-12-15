@@ -631,21 +631,63 @@ class OwnerPage extends StatefulWidget {
 }
 
 class _OwnerPageState extends State<OwnerPage> {
+  bool isLoggedIn = false;
+  bool hotelSaved = false;
+
+  final usernameController = TextEditingController();
+  final passwordController = TextEditingController();
+
+  final hotelNameController = TextEditingController();
+  final mobileController = TextEditingController();
+
   final nameController = TextEditingController();
   final priceController = TextEditingController();
   final imageController = TextEditingController();
 
   String selectedCategory = 'Breakfast';
 
+  void login() {
+    if (usernameController.text.trim() == 'owner' &&
+        passwordController.text == '1234') {
+      setState(() {
+        isLoggedIn = true;
+      });
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Invalid Login Details')),
+      );
+    }
+  }
+
+  void saveHotel() {
+    if (hotelNameController.text.trim().isEmpty ||
+        mobileController.text.trim().length != 10) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Enter Hotel Name and valid 10 digit Mobile Number'),
+        ),
+      );
+      return;
+    }
+
+    setState(() {
+      hotelSaved = true;
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Hotel Details Saved!')),
+    );
+  }
+
   void saveFood() {
     final name = nameController.text.trim();
     final price = double.tryParse(priceController.text.trim());
 
+    if (!hotelSaved) return;
+
     if (name.isEmpty || price == null || price <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please enter valid food details'),
-        ),
+        const SnackBar(content: Text('Please enter valid food details')),
       );
       return;
     }
@@ -666,14 +708,64 @@ class _OwnerPageState extends State<OwnerPage> {
     imageController.clear();
 
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Food added successfully!'),
-      ),
+      const SnackBar(content: Text('Food added successfully!')),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    if (!isLoggedIn) {
+      return SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              children: [
+                const Icon(
+                  Icons.storefront,
+                  size: 75,
+                  color: Colors.deepOrange,
+                ),
+                const SizedBox(height: 15),
+                const Text(
+                  'GoBel Owner Login',
+                  style: TextStyle(
+                    fontSize: 25,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 25),
+                TextField(
+                  controller: usernameController,
+                  decoration: const InputDecoration(
+                    labelText: 'Username',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 15),
+                TextField(
+                  controller: passwordController,
+                  obscureText: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Password',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: login,
+                    child: const Text('LOGIN'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
@@ -681,7 +773,7 @@ class _OwnerPageState extends State<OwnerPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Hotel Owner',
+              'Hotel Owner Dashboard',
               style: TextStyle(
                 fontSize: 25,
                 fontWeight: FontWeight.bold,
@@ -689,75 +781,142 @@ class _OwnerPageState extends State<OwnerPage> {
             ),
             const SizedBox(height: 20),
 
-            TextField(
-              controller: nameController,
-              decoration: const InputDecoration(
-                labelText: 'Food Name',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 15),
-
-            TextField(
-              controller: priceController,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              decoration: const InputDecoration(
-                labelText: 'Food Price',
-                prefixText: '₹ ',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 15),
-
-            TextField(
-              controller: imageController,
-              decoration: const InputDecoration(
-                labelText: 'Food Image URL',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 15),
-
-            DropdownButtonFormField<String>(
-              value: selectedCategory,
-              decoration: const InputDecoration(
-                labelText: 'Food Category',
-                border: OutlineInputBorder(),
-              ),
-              items: const [
-                DropdownMenuItem(
-                  value: 'Breakfast',
-                  child: Text('Breakfast'),
+            if (!hotelSaved) ...[
+              const Text(
+                'Hotel Details',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
                 ),
-                DropdownMenuItem(
-                  value: 'Lunch',
-                  child: Text('Lunch'),
+              ),
+              const SizedBox(height: 15),
+              TextField(
+                controller: hotelNameController,
+                decoration: const InputDecoration(
+                  labelText: 'Hotel Name',
+                  border: OutlineInputBorder(),
                 ),
-                DropdownMenuItem(
-                  value: 'Snacks',
-                  child: Text('Snacks'),
+              ),
+              const SizedBox(height: 15),
+              TextField(
+                controller: mobileController,
+                keyboardType: TextInputType.phone,
+                maxLength: 10,
+                decoration: const InputDecoration(
+                  labelText: 'Mobile Number',
+                  border: OutlineInputBorder(),
                 ),
-              ],
-              onChanged: (value) {
-                if (value != null) {
+              ),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: saveHotel,
+                  child: const Text('SAVE HOTEL DETAILS'),
+                ),
+              ),
+            ] else ...[
+              Card(
+                child: ListTile(
+                  leading: const Icon(
+                    Icons.store,
+                    color: Colors.deepOrange,
+                  ),
+                  title: Text(hotelNameController.text),
+                  subtitle: Text(mobileController.text),
+                  trailing: const Icon(
+                    Icons.check_circle,
+                    color: Colors.green,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              const Text(
+                'Add Food',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 15),
+              TextField(
+                controller: nameController,
+                decoration: const InputDecoration(
+                  labelText: 'Food Name',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 15),
+              TextField(
+                controller: priceController,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Food Price',
+                  prefixText: '₹ ',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 15),
+              TextField(
+                controller: imageController,
+                decoration: const InputDecoration(
+                  labelText: 'Food Image URL',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 15),
+              DropdownButtonFormField<String>(
+                value: selectedCategory,
+                decoration: const InputDecoration(
+                  labelText: 'Food Category',
+                  border: OutlineInputBorder(),
+                ),
+                items: const [
+                  DropdownMenuItem(
+                    value: 'Breakfast',
+                    child: Text('Breakfast'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'Lunch',
+                    child: Text('Lunch'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'Snacks',
+                    child: Text('Snacks'),
+                  ),
+                ],
+                onChanged: (value) {
+                  if (value != null) {
+                    setState(() {
+                      selectedCategory = value;
+                    });
+                  }
+                },
+              ),
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: saveFood,
+                  icon: const Icon(Icons.add),
+                  label: const Text('ADD FOOD'),
+                ),
+              ),
+              const SizedBox(height: 15),
+              TextButton.icon(
+                onPressed: () {
                   setState(() {
-                    selectedCategory = value;
+                    isLoggedIn = false;
+                    hotelSaved = false;
+                    usernameController.clear();
+                    passwordController.clear();
                   });
-                }
-              },
-            ),
-            const SizedBox(height: 20),
-
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: saveFood,
-                icon: const Icon(Icons.add),
-                label: const Text('ADD FOOD'),
+                },
+                icon: const Icon(Icons.logout),
+                label: const Text('LOGOUT'),
               ),
-            ),
+            ],
           ],
         ),
       ),
@@ -766,6 +925,10 @@ class _OwnerPageState extends State<OwnerPage> {
 
   @override
   void dispose() {
+    usernameController.dispose();
+    passwordController.dispose();
+    hotelNameController.dispose();
+    mobileController.dispose();
     nameController.dispose();
     priceController.dispose();
     imageController.dispose();
