@@ -86,7 +86,18 @@ class _GoBelAppState extends State<GoBelApp> {
       foods.add(item);
     });
   }
+void updateFood(int index, FoodItem item) {
+  setState(() {
+    foods[index] = item;
+  });
+}
 
+void deleteFood(int index) {
+  setState(() {
+    final removedFood = foods.removeAt(index);
+    cart.remove(removedFood);
+  });
+}
   int get cartCount {
     return cart.values.fold(0, (sum, quantity) => sum + quantity);
   }
@@ -109,8 +120,11 @@ class _GoBelAppState extends State<GoBelApp> {
         onRemove: removeFromCart,
       ),
       OwnerPage(
-        onSave: addFood,
-      ),
+  onSave: addFood,
+  foods: foods,
+  onUpdate: updateFood,
+  onDelete: deleteFood,
+),
     ];
 
     return MaterialApp(
