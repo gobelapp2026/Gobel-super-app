@@ -27,7 +27,13 @@ class GoBelApp extends StatefulWidget {
 
 class _GoBelAppState extends State<GoBelApp> {
   int selectedIndex = 0;
+String hotelName = '';
 
+void saveHotelName(String name) {
+  setState(() {
+    hotelName = name;
+  });
+}
   final List<FoodItem> foods = [
     FoodItem(
       name: 'Masala Dosa',
@@ -455,13 +461,13 @@ class ServiceCard extends StatelessWidget {
 class FoodPage extends StatefulWidget {
   final List<FoodItem> foods;
   final Function(FoodItem) onAddToCart;
-
+final String hotelName;
   const FoodPage({
-    super.key,
-    required this.foods,
-    required this.onAddToCart,
-  });
-
+  super.key,
+  required this.foods,
+  required this.onAddToCart,
+  required this.hotelName,
+});
   @override
   State<FoodPage> createState() => _FoodPageState();
 }
@@ -499,6 +505,18 @@ class _FoodPageState extends State<FoodPage> {
             padding: EdgeInsets.all(16),
             child: Text(
               'Food Delivery',
+              if (widget.hotelName.isNotEmpty)
+  Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 16),
+    child: Text(
+      widget.hotelName,
+      style: const TextStyle(
+        fontSize: 20,
+        fontWeight: FontWeight.bold,
+        color: Colors.deepOrange,
+      ),
+    ),
+  ),
               style: TextStyle(
                 fontSize: 25,
                 fontWeight: FontWeight.bold,
