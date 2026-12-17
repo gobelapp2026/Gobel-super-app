@@ -5,10 +5,10 @@ void main() {
 }
 
 class FoodItem {
-  final String name;
-  final String category;
-  final double price;
-  final String image;
+  String name;
+  String category;
+  double price;
+  String image;
 
   FoodItem({
     required this.name,
@@ -27,43 +27,44 @@ class GoBelApp extends StatefulWidget {
 
 class _GoBelAppState extends State<GoBelApp> {
   int selectedIndex = 0;
-String hotelName = '';
 
-void saveHotelName(String name) {
-  setState(() {
-    hotelName = name;
-  });
-}
+  String hotelName = '';
+
   final List<FoodItem> foods = [
     FoodItem(
       name: 'Masala Dosa',
       category: 'Breakfast',
       price: 50,
-      image: 'https://images.unsplash.com/photo-1668236543090-82eba5ee5976?w=500',
+      image:
+          'https://images.unsplash.com/photo-1668236543090-82eba5ee5976?w=500',
     ),
     FoodItem(
       name: 'Idli Vada',
       category: 'Breakfast',
       price: 40,
-      image: 'https://images.unsplash.com/photo-1589301760014-d929f3979dbc?w=500',
+      image:
+          'https://images.unsplash.com/photo-1589301760014-d929f3979dbc?w=500',
     ),
     FoodItem(
       name: 'Veg Meals',
       category: 'Lunch',
       price: 100,
-      image: 'https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=500',
+      image:
+          'https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=500',
     ),
     FoodItem(
       name: 'Chicken Biryani',
       category: 'Lunch',
       price: 150,
-      image: 'https://images.unsplash.com/photo-1563379091339-03246963d96c?w=500',
+      image:
+          'https://images.unsplash.com/photo-1563379091339-03246963d96c?w=500',
     ),
     FoodItem(
       name: 'Paneer Pizza',
       category: 'Snacks',
       price: 120,
-      image: 'https://images.unsplash.com/photo-1513104890138-7c749659a591?w=500',
+      image:
+          'https://images.unsplash.com/photo-1513104890138-7c749659a591?w=500',
     ),
   ];
 
@@ -92,32 +93,42 @@ void saveHotelName(String name) {
       foods.add(item);
     });
   }
-void updateFood(int index, FoodItem item) {
-  setState(() {
-    foods[index] = item;
-  });
-}
 
-void deleteFood(int index) {
-  setState(() {
-    final removedFood = foods.removeAt(index);
-    cart.remove(removedFood);
-  });
-}
+  void updateFood(int index, FoodItem updatedFood) {
+    setState(() {
+      final oldFood = foods[index];
+      final oldQuantity = cart.remove(oldFood);
+
+      foods[index] = updatedFood;
+
+      if (oldQuantity != null) {
+        cart[updatedFood] = oldQuantity;
+      }
+    });
+  }
+
+  void deleteFood(int index) {
+    setState(() {
+      final removedFood = foods.removeAt(index);
+      cart.remove(removedFood);
+    });
+  }
+
   int get cartCount {
     return cart.values.fold(0, (sum, quantity) => sum + quantity);
   }
 
   @override
   Widget build(BuildContext context) {
-    final List<Widget> pages = [
+    final pages = [
       HomePage(
+        cartCount: cartCount,
         onFoodTap: () => setState(() => selectedIndex = 1),
         onCartTap: () => setState(() => selectedIndex = 2),
-        cartCount: cartCount,
       ),
       FoodPage(
         foods: foods,
+        hotelName: hotelName,
         onAddToCart: addToCart,
       ),
       CartPage(
@@ -126,11 +137,16 @@ void deleteFood(int index) {
         onRemove: removeFromCart,
       ),
       OwnerPage(
-  onSave: addFood,
-  foods: foods,
-  onUpdate: updateFood,
-  onDelete: deleteFood,
-),
+        foods: foods,
+        onSave: addFood,
+        onUpdate: updateFood,
+        onDelete: deleteFood,
+        onHotelSave: (name) {
+          setState(() {
+            hotelName = name;
+          });
+        },
+      ),
     ];
 
     return MaterialApp(
@@ -179,15 +195,15 @@ void deleteFood(int index) {
 // HOME PAGE
 
 class HomePage extends StatefulWidget {
+  final int cartCount;
   final VoidCallback onFoodTap;
   final VoidCallback onCartTap;
-  final int cartCount;
 
   const HomePage({
     super.key,
+    required this.cartCount,
     required this.onFoodTap,
     required this.onCartTap,
-    required this.cartCount,
   });
 
   @override
@@ -209,26 +225,24 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
 
-    Future.delayed(const Duration(seconds: 4), () {
-      if (!mounted) return;
+    Future.doWhile(() async {
+      await Future.delayed(const Duration(seconds: 4));
 
-      Future.doWhile(() async {
-        await Future.delayed(const Duration(seconds: 4));
+      if (!mounted) return false;
 
-        if (!mounted) return false;
+      currentBanner = (currentBanner + 1) % banners.length;
 
-        currentBanner = (currentBanner + 1) % banners.length;
+      if (bannerController.hasClients) {
+        bannerController.animateToPage(
+          currentBanner,
+          duration: const Duration(milliseconds: 500),
+          curve: Curves.easeInOut,
+        );
+      }
 
-        if (bannerController.hasClients) {
-          bannerController.animateToPage(
-            currentBanner,
-            duration: const Duration(milliseconds: 500),
-            curve: Curves.easeInOut,
-          );
-        }
+      if (mounted) setState(() {});
 
-        return mounted;
-      });
+      return mounted;
     });
   }
 
@@ -435,7 +449,9 @@ class ServiceCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: color.withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(15),
-          border: Border.all(color: color.withValues(alpha: 0.4)),
+          border: Border.all(
+            color: color.withValues(alpha: 0.4),
+          ),
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -460,20 +476,23 @@ class ServiceCard extends StatelessWidget {
 
 class FoodPage extends StatefulWidget {
   final List<FoodItem> foods;
+  final String hotelName;
   final Function(FoodItem) onAddToCart;
-final String hotelName;
+
   const FoodPage({
-  super.key,
-  required this.foods,
-  required this.onAddToCart,
-  required this.hotelName,
-});
+    super.key,
+    required this.foods,
+    required this.hotelName,
+    required this.onAddToCart,
+  });
+
   @override
   State<FoodPage> createState() => _FoodPageState();
 }
 
 class _FoodPageState extends State<FoodPage> {
-  final TextEditingController searchController = TextEditingController();
+  final TextEditingController searchController =
+      TextEditingController();
 
   String selectedCategory = 'All';
 
@@ -498,53 +517,45 @@ class _FoodPageState extends State<FoodPage> {
     }).toList();
 
     return SafeArea(
-  child: Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: Text(
               'Food Delivery',
               style: TextStyle(
                 fontSize: 25,
                 fontWeight: FontWeight.bold,
               ),
             ),
-            if (widget.hotelName.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 5),
-                child: Text(
-                  widget.hotelName,
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.deepOrange,
-                  ),
+          ),
+          if (widget.hotelName.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Text(
+                widget.hotelName,
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.deepOrange,
                 ),
               ),
-          ],
-        ),
-      ),
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: TextField(
-          controller: searchController,
-          onChanged: (value) {
-            setState(() {});
-          },
-          decoration: InputDecoration(
-            hintText: 'Search food...',
-            prefixIcon: const Icon(Icons.search),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
+            ),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: TextField(
+              controller: searchController,
+              onChanged: (value) => setState(() {}),
+              decoration: InputDecoration(
+                hintText: 'Search food...',
+                prefixIcon: const Icon(Icons.search),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
             ),
           ),
-        ),
-      ),
-      const SizedBox(height: 12),
           SizedBox(
             height: 45,
             child: ListView.builder(
@@ -591,20 +602,6 @@ class _FoodPageState extends State<FoodPage> {
                               width: 85,
                               height: 85,
                               fit: BoxFit.cover,
-                              loadingBuilder:
-                                  (context, child, loadingProgress) {
-                                if (loadingProgress == null) {
-                                  return child;
-                                }
-
-                                return const SizedBox(
-                                  width: 85,
-                                  height: 85,
-                                  child: Center(
-                                    child: CircularProgressIndicator(),
-                                  ),
-                                );
-                              },
                               errorBuilder: (context, error, stackTrace) {
                                 return const SizedBox(
                                   width: 85,
@@ -629,7 +626,9 @@ class _FoodPageState extends State<FoodPage> {
 
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
-                                  content: Text('${food.name} added to cart'),
+                                  content: Text(
+                                    '${food.name} added to cart',
+                                  ),
                                   duration: const Duration(seconds: 1),
                                 ),
                               );
@@ -656,11 +655,19 @@ class _FoodPageState extends State<FoodPage> {
 // OWNER PAGE
 
 class OwnerPage extends StatefulWidget {
+  final List<FoodItem> foods;
   final Function(FoodItem) onSave;
+  final Function(int, FoodItem) onUpdate;
+  final Function(int) onDelete;
+  final Function(String) onHotelSave;
 
   const OwnerPage({
     super.key,
+    required this.foods,
     required this.onSave,
+    required this.onUpdate,
+    required this.onDelete,
+    required this.onHotelSave,
   });
 
   @override
@@ -682,6 +689,7 @@ class _OwnerPageState extends State<OwnerPage> {
   final imageController = TextEditingController();
 
   String selectedCategory = 'Breakfast';
+  int? editingIndex;
 
   void login() {
     if (usernameController.text.trim() == 'owner' &&
@@ -707,6 +715,8 @@ class _OwnerPageState extends State<OwnerPage> {
       return;
     }
 
+    widget.onHotelSave(hotelNameController.text.trim());
+
     setState(() {
       hotelSaved = true;
     });
@@ -720,11 +730,11 @@ class _OwnerPageState extends State<OwnerPage> {
     final name = nameController.text.trim();
     final price = double.tryParse(priceController.text.trim());
 
-    if (!hotelSaved) return;
-
     if (name.isEmpty || price == null || price <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter valid food details')),
+        const SnackBar(
+          content: Text('Please enter valid food details'),
+        ),
       );
       return;
     }
@@ -738,14 +748,76 @@ class _OwnerPageState extends State<OwnerPage> {
           : imageController.text.trim(),
     );
 
-    widget.onSave(food);
+    if (editingIndex == null) {
+      widget.onSave(food);
+    } else {
+      widget.onUpdate(editingIndex!, food);
+    }
+
+    setState(() {
+      editingIndex = null;
+    });
 
     nameController.clear();
     priceController.clear();
     imageController.clear();
 
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Food added successfully!')),
+      SnackBar(
+        content: Text(
+          editingIndex == null
+              ? 'Food saved successfully!'
+              : 'Food updated successfully!',
+        ),
+      ),
+    );
+  }
+
+  void editFood(int index) {
+    final food = widget.foods[index];
+
+    setState(() {
+      editingIndex = index;
+      nameController.text = food.name;
+      priceController.text = food.price.toString();
+      imageController.text = food.image;
+      selectedCategory = food.category;
+    });
+  }
+
+  void confirmDelete(int index) {
+    showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Delete Food?'),
+          content: Text(
+            'Do you want to delete ${widget.foods[index].name}?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('CANCEL'),
+            ),
+            TextButton(
+              onPressed: () {
+                widget.onDelete(index);
+                Navigator.pop(context);
+
+                ScaffoldMessenger.of(this.context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Food deleted successfully!'),
+                  ),
+                );
+              },
+              child: const Text(
+                'DELETE',
+                style: TextStyle(color: Colors.red),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -817,7 +889,6 @@ class _OwnerPageState extends State<OwnerPage> {
               ),
             ),
             const SizedBox(height: 20),
-
             if (!hotelSaved) ...[
               const Text(
                 'Hotel Details',
@@ -867,9 +938,9 @@ class _OwnerPageState extends State<OwnerPage> {
                 ),
               ),
               const SizedBox(height: 20),
-              const Text(
-                'Add Food',
-                style: TextStyle(
+              Text(
+                editingIndex == null ? 'Add Food' : 'Edit Food',
+                style: const TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.bold,
                 ),
@@ -936,16 +1007,75 @@ class _OwnerPageState extends State<OwnerPage> {
                 width: double.infinity,
                 child: ElevatedButton.icon(
                   onPressed: saveFood,
-                  icon: const Icon(Icons.add),
-                  label: const Text('ADD FOOD'),
+                  icon: const Icon(Icons.save),
+                  label: Text(
+                    editingIndex == null ? 'ADD FOOD' : 'UPDATE FOOD',
+                  ),
                 ),
               ),
+              if (editingIndex != null)
+                TextButton(
+                  onPressed: () {
+                    setState(() {
+                      editingIndex = null;
+                      nameController.clear();
+                      priceController.clear();
+                      imageController.clear();
+                      selectedCategory = 'Breakfast';
+                    });
+                  },
+                  child: const Text('CANCEL EDIT'),
+                ),
+              const SizedBox(height: 25),
+              const Text(
+                'Manage Food Items',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 10),
+              if (widget.foods.isEmpty)
+                const Text('No food items added yet.')
+              else
+                ...List.generate(widget.foods.length, (index) {
+                  final food = widget.foods[index];
+
+                  return Card(
+                    child: ListTile(
+                      title: Text(food.name),
+                      subtitle: Text(
+                        '${food.category} • ₹${food.price.toStringAsFixed(0)}',
+                      ),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            icon: const Icon(
+                              Icons.edit,
+                              color: Colors.blue,
+                            ),
+                            onPressed: () => editFood(index),
+                          ),
+                          IconButton(
+                            icon: const Icon(
+                              Icons.delete,
+                              color: Colors.red,
+                            ),
+                            onPressed: () => confirmDelete(index),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }),
               const SizedBox(height: 15),
               TextButton.icon(
                 onPressed: () {
                   setState(() {
                     isLoggedIn = false;
                     hotelSaved = false;
+                    editingIndex = null;
                     usernameController.clear();
                     passwordController.clear();
                   });
@@ -991,9 +1121,9 @@ class CartPage extends StatelessWidget {
   Widget build(BuildContext context) {
     double total = 0;
 
-    cart.forEach((food, quantity) {
-      total += food.price * quantity;
-    });
+    for (final entry in cart.entries) {
+      total += entry.key.price * entry.value;
+    }
 
     return SafeArea(
       child: Column(
@@ -1015,7 +1145,7 @@ class CartPage extends StatelessWidget {
             child: cart.isEmpty
                 ? const Center(
                     child: Text(
-                      'Your cart is empty',
+                      'Your cart is empty!',
                       style: TextStyle(fontSize: 18),
                     ),
                   )
@@ -1032,7 +1162,7 @@ class CartPage extends StatelessWidget {
                         child: ListTile(
                           title: Text(food.name),
                           subtitle: Text(
-                            '₹${food.price.toStringAsFixed(0)} × $quantity',
+                            '₹${food.price.toStringAsFixed(0)}',
                           ),
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -1054,8 +1184,8 @@ class CartPage extends StatelessWidget {
                   ),
           ),
           if (cart.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.all(16),
+            Container(
+              padding: const EdgeInsets.all(20),
               child: Column(
                 children: [
                   Row(
