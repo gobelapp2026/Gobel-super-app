@@ -1,21 +1,84 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
   runApp(const GoBelApp());
 }
 
+// FOOD MODEL
 class FoodItem {
   String name;
   String category;
   double price;
   String image;
+  String description;
+  bool available;
 
   FoodItem({
     required this.name,
     required this.category,
     required this.price,
     required this.image,
+    this.description = '',
+    this.available = true,
   });
+
+  Map<String, dynamic> toJson() => {
+        'name': name,
+        'category': category,
+        'price': price,
+        'image': image,
+        'description': description,
+        'available': available,
+      };
+
+  factory FoodItem.fromJson(Map<String, dynamic> json) {
+    return FoodItem(
+      name: json['name'] ?? '',
+      category: json['category'] ?? 'All',
+      price: (json['price'] as num).toDouble(),
+      image: json['image'] ?? '',
+      description: json['description'] ?? '',
+      available: json['available'] ?? true,
+    );
+  }
+}
+
+// ORDER MODEL
+class OrderItem {
+  String id;
+  String customer;
+  String items;
+  double total;
+  String status;
+
+  OrderItem({
+    required this.id,
+    required this.customer,
+    required this.items,
+    required this.total,
+    this.status = 'Order Placed',
+  });
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'customer': customer,
+        'items': items,
+        'total': total,
+        'status': status,
+      };
+
+  factory OrderItem.fromJson(Map<String, dynamic> json) {
+    return OrderItem(
+      id: json['id'],
+      customer: json['customer'],
+      items: json['items'],
+      total: (json['total'] as num).toDouble(),
+      status: json['status'],
+    );
+  }
 }
 
 class GoBelApp extends StatefulWidget {
@@ -27,133 +90,225 @@ class GoBelApp extends StatefulWidget {
 
 class _GoBelAppState extends State<GoBelApp> {
   int selectedIndex = 0;
+  bool loading = true;
 
-  String hotelName = '';
+  String hotelName = 'GoBel Food Hotel';
 
-  final List<FoodItem> foods = [
+  List<FoodItem> foods = [];
+  List<OrderItem> orders = [];
+
+  Map<String, int> cart = {};
+
+  final List<FoodItem> defaultFoods = [
     FoodItem(
       name: 'Masala Dosa',
       category: 'Breakfast',
-      price: 50,
-      image:
-          'https://images.unsplash.com/photo-1668236543090-82eba5ee5976?w=500',
+      price: 60,
+      image: 'https://images.unsplash.com/photo-1589301760014-d929f3979dbc?w=500',
     ),
     FoodItem(
       name: 'Idli Vada',
       category: 'Breakfast',
       price: 40,
-      image:
-          'https://images.unsplash.com/photo-1589301760014-d929f3979dbc?w=500',
+      image: 'https://images.unsplash.com/photo-1589301760014-d929f3979dbc?w=500',
     ),
     FoodItem(
       name: 'Veg Meals',
-      category: 'Lunch',
+      category: 'Meals',
       price: 100,
-      image:
-          'https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=500',
+      image: 'https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=500',
+    ),
+    FoodItem(
+      name: 'Paneer Biryani',
+      category: 'Biryani',
+      price: 130,
+      image: 'https://images.unsplash.com/photo-1563379091339-03246963d96c?w=500',
     ),
     FoodItem(
       name: 'Chicken Biryani',
-      category: 'Lunch',
-      price: 150,
-      image:
-          'https://images.unsplash.com/photo-1563379091339-03246963d96c?w=500',
+      category: 'Biryani',
+      price: 160,
+      image: 'https://images.unsplash.com/photo-1563379091339-03246963d96c?w=500',
     ),
     FoodItem(
-      name: 'Paneer Pizza',
-      category: 'Snacks',
-      price: 120,
-      image:
-          'https://images.unsplash.com/photo-1513104890138-7c749659a591?w=500',
+      name: 'Fried Rice',
+      category: 'Rice',
+      price: 90,
+      image: 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?w=500',
     ),
   ];
 
-  final Map<FoodItem, int> cart = {};
+  @override
+  void initState() {
+    super.initState();
+    loadData();
+  }
 
-  void addToCart(FoodItem item) {
+  // LOAD LOCAL DATA
+  Future<void> loadData() async {
+    final prefs = await SharedPreferences.getInstance();
+
+    final foodData = prefs.getString('gobel_foods');
+    final orderData = prefs.getString('gobel_orders');
+    final cartData = prefs.getString('gobel_cart');
+
+    if (foodData != null) {
+      foods = (jsonDecode(foodData) as List)
+          .map((e) => FoodItem.fromJson(e))
+          .toList();
+    } else {
+      foods = defaultFoods;
+    }
+
+    if (orderData != null) {
+      orders = (jsonDecode(orderData) as List)
+          .map((e) => OrderItem.fromJson(e))
+          .toList();
+    }
+
+    if (cartData != null) {
+      cart = Map<String, int>.from(jsonDecode(cartData));
+    }
+
+    hotelName = prefs.getString('gobel_hotel') ?? 'GoBel Food Hotel';
+
     setState(() {
-      cart[item] = (cart[item] ?? 0) + 1;
+      loading = false;
     });
   }
 
-  void removeFromCart(FoodItem item) {
-    setState(() {
-      if (cart.containsKey(item)) {
-        if (cart[item]! > 1) {
-          cart[item] = cart[item]! - 1;
-        } else {
-          cart.remove(item);
-        }
-      }
-    });
+  // SAVE DATA
+  Future<void> saveData() async {
+    final prefs = await SharedPreferences.getInstance();
+
+    await prefs.setString(
+      'gobel_foods',
+      jsonEncode(foods.map((e) => e.toJson()).toList()),
+    );
+
+    await prefs.setString(
+      'gobel_orders',
+      jsonEncode(orders.map((e) => e.toJson()).toList()),
+    );
+
+    await prefs.setString('gobel_cart', jsonEncode(cart));
+    await prefs.setString('gobel_hotel', hotelName);
   }
 
-  void addFood(FoodItem item) {
+  void addFood(FoodItem food) {
     setState(() {
-      foods.add(item);
+      foods.add(food);
     });
+    saveData();
   }
 
-  void updateFood(int index, FoodItem updatedFood) {
+  void updateFood(int index, FoodItem food) {
     setState(() {
-      final oldFood = foods[index];
-      final oldQuantity = cart.remove(oldFood);
-
-      foods[index] = updatedFood;
-
-      if (oldQuantity != null) {
-        cart[updatedFood] = oldQuantity;
-      }
+      foods[index] = food;
     });
+    saveData();
   }
 
   void deleteFood(int index) {
+    final name = foods[index].name;
+
     setState(() {
-      final removedFood = foods.removeAt(index);
-      cart.remove(removedFood);
+      foods.removeAt(index);
+      cart.remove(name);
     });
+
+    saveData();
   }
 
-  int get cartCount {
-    return cart.values.fold(0, (sum, quantity) => sum + quantity);
+  void addCart(FoodItem food) {
+    setState(() {
+      cart[food.name] = (cart[food.name] ?? 0) + 1;
+    });
+    saveData();
+  }
+
+  void removeCart(FoodItem food) {
+    setState(() {
+      if (cart.containsKey(food.name)) {
+        cart[food.name] = cart[food.name]! - 1;
+
+        if (cart[food.name]! <= 0) {
+          cart.remove(food.name);
+        }
+      }
+    });
+    saveData();
+  }
+
+  double get total {
+    double amount = 0;
+
+    for (var entry in cart.entries) {
+      final index = foods.indexWhere((f) => f.name == entry.key);
+
+      if (index != -1) {
+        amount += foods[index].price * entry.value;
+      }
+    }
+
+    return amount;
+  }
+
+  int get cartCount =>
+      cart.values.fold(0, (sum, quantity) => sum + quantity);
+
+  void placeOrder() {
+    if (cart.isEmpty) return;
+
+    final details = cart.entries
+        .map((e) => '${e.key} x ${e.value}')
+        .join(', ');
+
+    setState(() {
+      orders.insert(
+        0,
+        OrderItem(
+          id: DateTime.now().millisecondsSinceEpoch.toString(),
+          customer: 'Demo Customer',
+          items: details,
+          total: total,
+        ),
+      );
+
+      cart.clear();
+    });
+
+    saveData();
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Demo Order Placed Successfully!')),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    if (loading) {
+      return const MaterialApp(
+        home: Scaffold(
+          body: Center(child: CircularProgressIndicator()),
+        ),
+      );
+    }
+
     final pages = [
-      HomePage(
-        cartCount: cartCount,
-        onFoodTap: () => setState(() => selectedIndex = 1),
-        onCartTap: () => setState(() => selectedIndex = 2),
-      ),
-      FoodPage(
-        foods: foods,
-        hotelName: hotelName,
-        onAddToCart: addToCart,
-      ),
-      CartPage(
-        cart: cart,
-        onAdd: addToCart,
-        onRemove: removeFromCart,
-      ),
-      OwnerPage(
-        foods: foods,
-        onSave: addFood,
-        onUpdate: updateFood,
-        onDelete: deleteFood,
-        onHotelSave: (name) {
-          setState(() {
-            hotelName = name;
-          });
-        },
-      ),
+      homePage(),
+      foodPage(),
+      cartPage(),
+      ownerPage(),
     ];
 
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'GoBel',
       theme: ThemeData(
-        colorSchemeSeed: Colors.deepOrange,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: Colors.green,
+        ),
         useMaterial3: true,
       ),
       home: Scaffold(
@@ -164,13 +319,11 @@ class _GoBelAppState extends State<GoBelApp> {
         bottomNavigationBar: NavigationBar(
           selectedIndex: selectedIndex,
           onDestinationSelected: (index) {
-            setState(() {
-              selectedIndex = index;
-            });
+            setState(() => selectedIndex = index);
           },
           destinations: const [
             NavigationDestination(
-              icon: Icon(Icons.home_outlined),
+              icon: Icon(Icons.home),
               label: 'Home',
             ),
             NavigationDestination(
@@ -178,11 +331,11 @@ class _GoBelAppState extends State<GoBelApp> {
               label: 'Food',
             ),
             NavigationDestination(
-              icon: Icon(Icons.shopping_cart_outlined),
+              icon: Icon(Icons.shopping_cart),
               label: 'Cart',
             ),
             NavigationDestination(
-              icon: Icon(Icons.storefront),
+              icon: Icon(Icons.store),
               label: 'Owner',
             ),
           ],
@@ -190,991 +343,296 @@ class _GoBelAppState extends State<GoBelApp> {
       ),
     );
   }
-}
 
-// HOME PAGE
+  // HOME PAGE
+  Widget homePage() {
+    final services = [
+      ['Food Delivery', Icons.restaurant, Colors.orange],
+      ['Grocery', Icons.local_grocery_store, Colors.green],
+      ['Auto & Cab', Icons.local_taxi, Colors.blue],
+      ['Parcel', Icons.local_shipping, Colors.purple],
+      ['Shopping', Icons.shopping_bag, Colors.pink],
+      ['Jobs', Icons.work, Colors.teal],
+    ];
 
-class HomePage extends StatefulWidget {
-  final int cartCount;
-  final VoidCallback onFoodTap;
-  final VoidCallback onCartTap;
-
-  const HomePage({
-    super.key,
-    required this.cartCount,
-    required this.onFoodTap,
-    required this.onCartTap,
-  });
-
-  @override
-  State<HomePage> createState() => _HomePageState();
-}
-
-class _HomePageState extends State<HomePage> {
-  final PageController bannerController = PageController();
-  int currentBanner = 0;
-
-  final List<String> banners = [
-    'assets/banners/GoBel_Food_Delivery_Orange.png',
-    'assets/banners/GoBel_Grocery_Green.png',
-    'assets/banners/GoBel_Auto_Cab_Blue.png',
-    'assets/banners/GoBel_Local_Shopping_Purple.png',
-  ];
-
-  @override
-  void initState() {
-    super.initState();
-
-    Future.doWhile(() async {
-      await Future.delayed(const Duration(seconds: 4));
-
-      if (!mounted) return false;
-
-      currentBanner = (currentBanner + 1) % banners.length;
-
-      if (bannerController.hasClients) {
-        bannerController.animateToPage(
-          currentBanner,
-          duration: const Duration(milliseconds: 500),
-          curve: Curves.easeInOut,
-        );
-      }
-
-      if (mounted) setState(() {});
-
-      return mounted;
-    });
-  }
-
-  void showComingSoon(String service) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$service Coming Soon!')),
-    );
-  }
-
-  @override
-  void dispose() {
-    bannerController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text(
+          'GoBel',
+          style: TextStyle(
+            fontSize: 27,
+            fontWeight: FontWeight.bold,
+            color: Colors.green,
+          ),
+        ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.shopping_cart),
+            onPressed: () {
+              setState(() => selectedIndex = 2);
+            },
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(15),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(22),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              color: Colors.green,
+            ),
+            child: const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'GoBel',
-                      style: TextStyle(
-                        fontSize: 30,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.deepOrange,
-                      ),
-                    ),
-                    Text('Your Local Super App'),
-                  ],
+                Text(
+                  'ನಮಸ್ಕಾರ!',
+                  style: TextStyle(
+                    fontSize: 25,
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
-                Badge(
-                  label: Text('${widget.cartCount}'),
-                  child: IconButton(
-                    onPressed: widget.onCartTap,
-                    icon: const Icon(Icons.shopping_cart, size: 30),
+                SizedBox(height: 8),
+                Text(
+                  'ನಿಮ್ಮ ಊರಿನ ಎಲ್ಲಾ ಸೇವೆಗಳು ಒಂದೇ App ನಲ್ಲಿ',
+                  style: TextStyle(color: Colors.white),
+                ),
+                SizedBox(height: 15),
+                Text(
+                  'Welcome to GoBel',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 20),
-            const Text(
-              'Welcome to GoBel!',
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-              ),
+          ),
+
+          const SizedBox(height: 20),
+
+          const Text(
+            'Our Services',
+            style: TextStyle(
+              fontSize: 21,
+              fontWeight: FontWeight.bold,
             ),
-            const SizedBox(height: 15),
-            SizedBox(
-              height: 170,
-              child: PageView.builder(
-                controller: bannerController,
-                itemCount: banners.length,
-                onPageChanged: (index) {
-                  setState(() {
-                    currentBanner = index;
-                  });
-                },
-                itemBuilder: (context, index) {
-                  return ClipRRect(
-                    borderRadius: BorderRadius.circular(15),
-                    child: Image.asset(
-                      banners[index],
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) {
-                        return Container(
-                          color: Colors.deepOrange.shade100,
-                          child: const Center(
-                            child: Text(
-                              'GoBel Services',
-                              style: TextStyle(
-                                fontSize: 25,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  );
-                },
-              ),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(
-                banners.length,
-                (index) => Container(
-                  margin: const EdgeInsets.all(3),
-                  width: currentBanner == index ? 18 : 8,
-                  height: 8,
-                  decoration: BoxDecoration(
-                    color: currentBanner == index
-                        ? Colors.deepOrange
-                        : Colors.grey,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 25),
-            const Text(
-              'Our Services',
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 15),
-            GridView.count(
+          ),
+
+          const SizedBox(height: 12),
+
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: services.length,
+            gridDelegate:
+                const SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 2,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
+              childAspectRatio: 1.35,
               crossAxisSpacing: 12,
               mainAxisSpacing: 12,
-              childAspectRatio: 1.15,
+            ),
+            itemBuilder: (context, index) {
+              final service = services[index];
+
+              return InkWell(
+                onTap: () {
+                  if (index == 0) {
+                    setState(() => selectedIndex = 1);
+                  } else {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => ServicePage(
+                          title: service[0] as String,
+                          icon: service[1] as IconData,
+                        ),
+                      ),
+                    );
+                  }
+                },
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: (service[2] as Color).withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(15),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        service[1] as IconData,
+                        size: 35,
+                        color: service[2] as Color,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        service[0] as String,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+
+          const SizedBox(height: 25),
+
+          const Text(
+            'Popular Food',
+            style: TextStyle(
+              fontSize: 21,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+
+          ...foods.take(4).map((food) => foodTile(food)),
+        ],
+      ),
+    );
+  }
+
+  // FOOD PAGE
+  Widget foodPage() {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Food Delivery'),
+      ),
+      body: Column(
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(15),
+            color: Colors.green.shade50,
+            child: Column(
               children: [
-                ServiceCard(
-                  title: 'Food Delivery',
-                  icon: Icons.restaurant,
-                  color: Colors.orange,
-                  onTap: widget.onFoodTap,
+                Text(
+                  hotelName,
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
-                ServiceCard(
-                  title: 'Grocery',
-                  icon: Icons.shopping_basket,
-                  color: Colors.green,
-                  onTap: () => showComingSoon('Grocery'),
-                ),
-                ServiceCard(
-                  title: 'Auto / Cab',
-                  icon: Icons.local_taxi,
-                  color: Colors.blue,
-                  onTap: () => showComingSoon('Auto / Cab'),
-                ),
-                ServiceCard(
-                  title: 'Parcel',
-                  icon: Icons.local_shipping,
-                  color: Colors.purple,
-                  onTap: () => showComingSoon('Parcel'),
-                ),
-                ServiceCard(
-                  title: 'Local Shopping',
-                  icon: Icons.shopping_bag,
-                  color: Colors.pink,
-                  onTap: () => showComingSoon('Local Shopping'),
-                ),
-                ServiceCard(
-                  title: 'Jobs',
-                  icon: Icons.work,
-                  color: Colors.teal,
-                  onTap: () => showComingSoon('Jobs'),
-                ),
+                const Text('Delicious Food at Your Doorstep'),
               ],
             ),
-            const SizedBox(height: 25),
-            const Text(
-              'GoBel - One App, Many Services!',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// SERVICE CARD
-
-class ServiceCard extends StatelessWidget {
-  final String title;
-  final IconData icon;
-  final Color color;
-  final VoidCallback onTap;
-
-  const ServiceCard({
-    super.key,
-    required this.title,
-    required this.icon,
-    required this.color,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(15),
-      child: Container(
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(15),
-          border: Border.all(
-            color: color.withValues(alpha: 0.4),
           ),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 42, color: color),
-            const SizedBox(height: 10),
-            Text(
-              title,
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
 
-// FOOD PAGE
-
-class FoodPage extends StatefulWidget {
-  final List<FoodItem> foods;
-  final String hotelName;
-  final Function(FoodItem) onAddToCart;
-
-  const FoodPage({
-    super.key,
-    required this.foods,
-    required this.hotelName,
-    required this.onAddToCart,
-  });
-
-  @override
-  State<FoodPage> createState() => _FoodPageState();
-}
-
-class _FoodPageState extends State<FoodPage> {
-  final TextEditingController searchController =
-      TextEditingController();
-
-  String selectedCategory = 'All';
-
-  final List<String> categories = [
-    'All',
-    'Breakfast',
-    'Lunch',
-    'Snacks',
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final filteredFoods = widget.foods.where((food) {
-      final matchesSearch = food.name
-          .toLowerCase()
-          .contains(searchController.text.toLowerCase());
-
-      final matchesCategory = selectedCategory == 'All' ||
-          food.category == selectedCategory;
-
-      return matchesSearch && matchesCategory;
-    }).toList();
-
-    return SafeArea(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Padding(
-            padding: EdgeInsets.all(16),
-            child: Text(
-              'Food Delivery',
-              style: TextStyle(
-                fontSize: 25,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-          if (widget.hotelName.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Text(
-                widget.hotelName,
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.deepOrange,
-                ),
-              ),
-            ),
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(12),
             child: TextField(
-              controller: searchController,
-              onChanged: (value) => setState(() {}),
               decoration: InputDecoration(
-                hintText: 'Search food...',
+                hintText: 'Search Food...',
                 prefixIcon: const Icon(Icons.search),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(15),
                 ),
               ),
-            ),
-          ),
-          SizedBox(
-            height: 45,
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              itemCount: categories.length,
-              itemBuilder: (context, index) {
-                final category = categories[index];
-
-                return Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 5),
-                  child: ChoiceChip(
-                    label: Text(category),
-                    selected: selectedCategory == category,
-                    onSelected: (selected) {
-                      setState(() {
-                        selectedCategory = category;
-                      });
-                    },
-                  ),
-                );
+              onChanged: (value) {
+                setState(() {});
               },
             ),
           ),
-          const SizedBox(height: 10),
+
           Expanded(
-            child: filteredFoods.isEmpty
-                ? const Center(child: Text('No food found'))
-                : ListView.builder(
-                    itemCount: filteredFoods.length,
-                    itemBuilder: (context, index) {
-                      final food = filteredFoods[index];
-
-                      return Card(
-                        margin: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 7,
-                        ),
-                        child: ListTile(
-                          contentPadding: const EdgeInsets.all(8),
-                          leading: ClipRRect(
-                            borderRadius: BorderRadius.circular(10),
-                            child: Image.network(
-                              food.image,
-                              width: 85,
-                              height: 85,
-                              fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) {
-                                return const SizedBox(
-                                  width: 85,
-                                  height: 85,
-                                  child: Icon(Icons.fastfood, size: 35),
-                                );
-                              },
-                            ),
-                          ),
-                          title: Text(
-                            food.name,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          subtitle: Text(
-                            '${food.category} • ₹${food.price.toStringAsFixed(0)}',
-                          ),
-                          trailing: ElevatedButton(
-                            onPressed: () {
-                              widget.onAddToCart(food);
-
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    '${food.name} added to cart',
-                                  ),
-                                  duration: const Duration(seconds: 1),
-                                ),
-                              );
-                            },
-                            child: const Text('ADD'),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
+            child: ListView.builder(
+              itemCount: foods.length,
+              itemBuilder: (context, index) {
+                return foodTile(foods[index]);
+              },
+            ),
           ),
         ],
       ),
     );
   }
 
-  @override
-  void dispose() {
-    searchController.dispose();
-    super.dispose();
-  }
-}
-
-// OWNER PAGE
-
-class OwnerPage extends StatefulWidget {
-  final List<FoodItem> foods;
-  final Function(FoodItem) onSave;
-  final Function(int, FoodItem) onUpdate;
-  final Function(int) onDelete;
-  final Function(String) onHotelSave;
-
-  const OwnerPage({
-    super.key,
-    required this.foods,
-    required this.onSave,
-    required this.onUpdate,
-    required this.onDelete,
-    required this.onHotelSave,
-  });
-
-  @override
-  State<OwnerPage> createState() => _OwnerPageState();
-}
-
-class _OwnerPageState extends State<OwnerPage> {
-  bool isLoggedIn = false;
-  bool hotelSaved = false;
-
-  final usernameController = TextEditingController();
-  final passwordController = TextEditingController();
-
-  final hotelNameController = TextEditingController();
-  final mobileController = TextEditingController();
-
-  final nameController = TextEditingController();
-  final priceController = TextEditingController();
-  final imageController = TextEditingController();
-
-  String selectedCategory = 'Breakfast';
-  int? editingIndex;
-
-  void login() {
-    if (usernameController.text.trim() == 'owner' &&
-        passwordController.text == '1234') {
-      setState(() {
-        isLoggedIn = true;
-      });
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Invalid Login Details')),
-      );
-    }
-  }
-
-  void saveHotel() {
-    if (hotelNameController.text.trim().isEmpty ||
-        mobileController.text.trim().length != 10) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Enter Hotel Name and valid 10 digit Mobile Number'),
+  // FOOD TILE
+  Widget foodTile(FoodItem food) {
+    return Card(
+      margin: const EdgeInsets.symmetric(
+        horizontal: 10,
+        vertical: 6,
+      ),
+      child: ListTile(
+        leading: ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: Image.network(
+            food.image,
+            width: 65,
+            height: 65,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) =>
+                const Icon(Icons.fastfood, size: 40),
+          ),
         ),
-      );
-      return;
-    }
-
-    widget.onHotelSave(hotelNameController.text.trim());
-
-    setState(() {
-      hotelSaved = true;
-    });
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Hotel Details Saved!')),
-    );
-  }
-
-  void saveFood() {
-    final name = nameController.text.trim();
-    final price = double.tryParse(priceController.text.trim());
-
-    if (name.isEmpty || price == null || price <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please enter valid food details'),
+        title: Text(
+          food.name,
+          style: const TextStyle(fontWeight: FontWeight.bold),
         ),
-      );
-      return;
-    }
-
-    final food = FoodItem(
-      name: name,
-      category: selectedCategory,
-      price: price,
-      image: imageController.text.trim().isEmpty
-          ? 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=500'
-          : imageController.text.trim(),
-    );
-
-    if (editingIndex == null) {
-      widget.onSave(food);
-    } else {
-      widget.onUpdate(editingIndex!, food);
-    }
-
-    setState(() {
-      editingIndex = null;
-    });
-
-    nameController.clear();
-    priceController.clear();
-    imageController.clear();
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          editingIndex == null
-              ? 'Food saved successfully!'
-              : 'Food updated successfully!',
+        subtitle: Text(
+          '${food.category} • ₹${food.price.toStringAsFixed(0)}',
+        ),
+        trailing: IconButton(
+          onPressed: food.available ? () => addCart(food) : null,
+          icon: const Icon(
+            Icons.add_circle,
+            color: Colors.green,
+            size: 30,
+          ),
         ),
       ),
     );
   }
 
-  void editFood(int index) {
-    final food = widget.foods[index];
-
-    setState(() {
-      editingIndex = index;
-      nameController.text = food.name;
-      priceController.text = food.price.toString();
-      imageController.text = food.image;
-      selectedCategory = food.category;
-    });
-  }
-
-  void confirmDelete(int index) {
-    showDialog(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: const Text('Delete Food?'),
-          content: Text(
-            'Do you want to delete ${widget.foods[index].name}?',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('CANCEL'),
-            ),
-            TextButton(
-              onPressed: () {
-                widget.onDelete(index);
-                Navigator.pop(context);
-
-                ScaffoldMessenger.of(this.context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Food deleted successfully!'),
-                  ),
-                );
-              },
-              child: const Text(
-                'DELETE',
-                style: TextStyle(color: Colors.red),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (!isLoggedIn) {
-      return SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              children: [
-                const Icon(
-                  Icons.storefront,
-                  size: 75,
-                  color: Colors.deepOrange,
-                ),
-                const SizedBox(height: 15),
-                const Text(
-                  'GoBel Owner Login',
-                  style: TextStyle(
-                    fontSize: 25,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 25),
-                TextField(
-                  controller: usernameController,
-                  decoration: const InputDecoration(
-                    labelText: 'Username',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 15),
-                TextField(
-                  controller: passwordController,
-                  obscureText: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Password',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: login,
-                    child: const Text('LOGIN'),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Hotel Owner Dashboard',
-              style: TextStyle(
-                fontSize: 25,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 20),
-            if (!hotelSaved) ...[
-              const Text(
-                'Hotel Details',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 15),
-              TextField(
-                controller: hotelNameController,
-                decoration: const InputDecoration(
-                  labelText: 'Hotel Name',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 15),
-              TextField(
-                controller: mobileController,
-                keyboardType: TextInputType.phone,
-                maxLength: 10,
-                decoration: const InputDecoration(
-                  labelText: 'Mobile Number',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: saveHotel,
-                  child: const Text('SAVE HOTEL DETAILS'),
-                ),
-              ),
-            ] else ...[
-              Card(
-                child: ListTile(
-                  leading: const Icon(
-                    Icons.store,
-                    color: Colors.deepOrange,
-                  ),
-                  title: Text(hotelNameController.text),
-                  subtitle: Text(mobileController.text),
-                  trailing: const Icon(
-                    Icons.check_circle,
-                    color: Colors.green,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 20),
-              Text(
-                editingIndex == null ? 'Add Food' : 'Edit Food',
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 15),
-              TextField(
-                controller: nameController,
-                decoration: const InputDecoration(
-                  labelText: 'Food Name',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 15),
-              TextField(
-                controller: priceController,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                decoration: const InputDecoration(
-                  labelText: 'Food Price',
-                  prefixText: '₹ ',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 15),
-              TextField(
-                controller: imageController,
-                decoration: const InputDecoration(
-                  labelText: 'Food Image URL',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 15),
-              DropdownButtonFormField<String>(
-                value: selectedCategory,
-                decoration: const InputDecoration(
-                  labelText: 'Food Category',
-                  border: OutlineInputBorder(),
-                ),
-                items: const [
-                  DropdownMenuItem(
-                    value: 'Breakfast',
-                    child: Text('Breakfast'),
-                  ),
-                  DropdownMenuItem(
-                    value: 'Lunch',
-                    child: Text('Lunch'),
-                  ),
-                  DropdownMenuItem(
-                    value: 'Snacks',
-                    child: Text('Snacks'),
-                  ),
-                ],
-                onChanged: (value) {
-                  if (value != null) {
-                    setState(() {
-                      selectedCategory = value;
-                    });
-                  }
-                },
-              ),
-              const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  onPressed: saveFood,
-                  icon: const Icon(Icons.save),
-                  label: Text(
-                    editingIndex == null ? 'ADD FOOD' : 'UPDATE FOOD',
-                  ),
-                ),
-              ),
-              if (editingIndex != null)
-                TextButton(
-                  onPressed: () {
-                    setState(() {
-                      editingIndex = null;
-                      nameController.clear();
-                      priceController.clear();
-                      imageController.clear();
-                      selectedCategory = 'Breakfast';
-                    });
-                  },
-                  child: const Text('CANCEL EDIT'),
-                ),
-              const SizedBox(height: 25),
-              const Text(
-                'Manage Food Items',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 10),
-              if (widget.foods.isEmpty)
-                const Text('No food items added yet.')
-              else
-                ...List.generate(widget.foods.length, (index) {
-                  final food = widget.foods[index];
-
-                  return Card(
-                    child: ListTile(
-                      title: Text(food.name),
-                      subtitle: Text(
-                        '${food.category} • ₹${food.price.toStringAsFixed(0)}',
-                      ),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            icon: const Icon(
-                              Icons.edit,
-                              color: Colors.blue,
-                            ),
-                            onPressed: () => editFood(index),
-                          ),
-                          IconButton(
-                            icon: const Icon(
-                              Icons.delete,
-                              color: Colors.red,
-                            ),
-                            onPressed: () => confirmDelete(index),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                }),
-              const SizedBox(height: 15),
-              TextButton.icon(
-                onPressed: () {
-                  setState(() {
-                    isLoggedIn = false;
-                    hotelSaved = false;
-                    editingIndex = null;
-                    usernameController.clear();
-                    passwordController.clear();
-                  });
-                },
-                icon: const Icon(Icons.logout),
-                label: const Text('LOGOUT'),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  @override
-  void dispose() {
-    usernameController.dispose();
-    passwordController.dispose();
-    hotelNameController.dispose();
-    mobileController.dispose();
-    nameController.dispose();
-    priceController.dispose();
-    imageController.dispose();
-    super.dispose();
-  }
-}
-
-// CART PAGE
-
-class CartPage extends StatelessWidget {
-  final Map<FoodItem, int> cart;
-  final Function(FoodItem) onAdd;
-  final Function(FoodItem) onRemove;
-
-  const CartPage({
-    super.key,
-    required this.cart,
-    required this.onAdd,
-    required this.onRemove,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    double total = 0;
-
-    for (final entry in cart.entries) {
-      total += entry.key.price * entry.value;
-    }
-
-    return SafeArea(
-      child: Column(
-        children: [
-          const Padding(
-            padding: EdgeInsets.all(16),
-            child: Align(
-              alignment: Alignment.centerLeft,
+  // CART PAGE
+  Widget cartPage() {
+    return Scaffold(
+      appBar: AppBar(title: const Text('My Cart')),
+      body: cart.isEmpty
+          ? const Center(
               child: Text(
-                'My Cart',
-                style: TextStyle(
-                  fontSize: 25,
-                  fontWeight: FontWeight.bold,
-                ),
+                'Your Cart is Empty',
+                style: TextStyle(fontSize: 20),
               ),
-            ),
-          ),
-          Expanded(
-            child: cart.isEmpty
-                ? const Center(
-                    child: Text(
-                      'Your cart is empty!',
-                      style: TextStyle(fontSize: 18),
-                    ),
-                  )
-                : ListView(
+            )
+          : Column(
+              children: [
+                Expanded(
+                  child: ListView(
                     children: cart.entries.map((entry) {
-                      final food = entry.key;
-                      final quantity = entry.value;
+                      final index = foods.indexWhere(
+                        (f) => f.name == entry.key,
+                      );
+
+                      if (index == -1) {
+                        return const SizedBox();
+                      }
+
+                      final food = foods[index];
 
                       return Card(
-                        margin: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 6,
-                        ),
                         child: ListTile(
                           title: Text(food.name),
                           subtitle: Text(
-                            '₹${food.price.toStringAsFixed(0)}',
+                            '₹${food.price} x ${entry.value}',
                           ),
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               IconButton(
-                                onPressed: () => onRemove(food),
-                                icon: const Icon(Icons.remove_circle_outline),
+                                onPressed: () => removeCart(food),
+                                icon: const Icon(Icons.remove_circle),
                               ),
-                              Text('$quantity'),
+                              Text('${entry.value}'),
                               IconButton(
-                                onPressed: () => onAdd(food),
-                                icon: const Icon(Icons.add_circle_outline),
+                                onPressed: () => addCart(food),
+                                icon: const Icon(Icons.add_circle),
                               ),
                             ],
                           ),
@@ -1182,50 +640,507 @@ class CartPage extends StatelessWidget {
                       );
                     }).toList(),
                   ),
-          ),
-          if (cart.isNotEmpty)
-            Container(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                ),
+
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
                     children: [
-                      const Text(
-                        'Total Amount',
-                        style: TextStyle(
-                          fontSize: 20,
+                      Text(
+                        'Total: ₹${total.toStringAsFixed(2)}',
+                        style: const TextStyle(
+                          fontSize: 23,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
-                      Text(
-                        '₹${total.toStringAsFixed(0)}',
-                        style: const TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.deepOrange,
+                      const SizedBox(height: 15),
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton(
+                          onPressed: placeOrder,
+                          child: const Text('PLACE ORDER'),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 15),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Order feature coming soon!'),
-                          ),
-                        );
-                      },
-                      child: const Text('PLACE ORDER'),
+                ),
+              ],
+            ),
+    );
+  }
+
+  // OWNER PAGE
+  Widget ownerPage() {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Hotel Owner Dashboard'),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(15),
+        children: [
+          const Text(
+            'Hotel Details',
+            style: TextStyle(
+              fontSize: 21,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+
+          TextFormField(
+            key: ValueKey(hotelName),
+            initialValue: hotelName,
+            decoration: const InputDecoration(
+              labelText: 'Hotel Name',
+              border: OutlineInputBorder(),
+            ),
+            onChanged: (value) {
+              hotelName = value;
+              saveData();
+            },
+          ),
+
+          const SizedBox(height: 10),
+
+          ElevatedButton(
+            onPressed: saveData,
+            child: const Text('Save Hotel Details'),
+          ),
+
+          const Divider(height: 30),
+
+          const Text(
+            'Manage Food Items',
+            style: TextStyle(
+              fontSize: 21,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+
+          ElevatedButton.icon(
+            onPressed: () => showFoodForm(),
+            icon: const Icon(Icons.add),
+            label: const Text('Add New Food'),
+          ),
+
+          ...foods.asMap().entries.map((entry) {
+            final index = entry.key;
+            final food = entry.value;
+
+            return Card(
+              child: ListTile(
+                title: Text(food.name),
+                subtitle: Text(
+                  '₹${food.price} • ${food.category}',
+                ),
+                trailing: PopupMenuButton<String>(
+                  onSelected: (value) {
+                    if (value == 'edit') {
+                      showFoodForm(index: index);
+                    } else {
+                      deleteFood(index);
+                    }
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(
+                      value: 'edit',
+                      child: Text('Edit'),
                     ),
-                  ),
-                ],
+                    PopupMenuItem(
+                      value: 'delete',
+                      child: Text('Delete'),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }),
+
+          const Divider(height: 30),
+
+          const Text(
+            'Orders',
+            style: TextStyle(
+              fontSize: 21,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+
+          ...orders.map(
+            (order) => Card(
+              child: ListTile(
+                title: Text('Order #${order.id}'),
+                subtitle: Text(
+                  '${order.items}\n₹${order.total} • ${order.status}',
+                ),
+                isThreeLine: true,
+                trailing: PopupMenuButton<String>(
+                  onSelected: (value) {
+                    setState(() {
+                      order.status = value;
+                    });
+                    saveData();
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(
+                      value: 'Preparing',
+                      child: Text('Preparing'),
+                    ),
+                    PopupMenuItem(
+                      value: 'Ready for Pickup',
+                      child: Text('Ready for Pickup'),
+                    ),
+                    PopupMenuItem(
+                      value: 'Delivered',
+                      child: Text('Delivered'),
+                    ),
+                  ],
+                ),
               ),
             ),
+          ),
+
+          const Divider(height: 30),
+
+          ElevatedButton(
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => DeliveryPage(orders: orders),
+                ),
+              );
+            },
+            child: const Text('Delivery Partner Dashboard'),
+          ),
+
+          ElevatedButton(
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => AdminPage(
+                    orders: orders,
+                    foods: foods,
+                  ),
+                ),
+              );
+            },
+            child: const Text('Admin Dashboard'),
+          ),
         ],
+      ),
+    );
+  }
+
+  // ADD / EDIT FOOD FORM
+  void showFoodForm({int? index}) {
+    final editing = index != null;
+    final oldFood = editing ? foods[index] : null;
+
+    final nameController =
+        TextEditingController(text: oldFood?.name ?? '');
+
+    final priceController =
+        TextEditingController(
+          text: oldFood?.price.toString() ?? '',
+        );
+
+    final imageController =
+        TextEditingController(text: oldFood?.image ?? '');
+
+    final descriptionController =
+        TextEditingController(
+          text: oldFood?.description ?? '',
+        );
+
+    String category = oldFood?.category ?? 'Breakfast';
+
+    showDialog(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              title: Text(editing ? 'Edit Food' : 'Add Food'),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextField(
+                      controller: nameController,
+                      decoration: const InputDecoration(
+                        labelText: 'Food Name',
+                      ),
+                    ),
+
+                    TextField(
+                      controller: priceController,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Price',
+                      ),
+                    ),
+
+                    DropdownButtonFormField<String>(
+                      value: category,
+                      decoration: const InputDecoration(
+                        labelText: 'Category',
+                      ),
+                      items: [
+                        'Breakfast',
+                        'Meals',
+                        'Biryani',
+                        'Rice',
+                        'Snacks',
+                        'Drinks',
+                        'Desserts',
+                      ].map(
+                        (value) => DropdownMenuItem(
+                          value: value,
+                          child: Text(value),
+                        ),
+                      ).toList(),
+                      onChanged: (value) {
+                        setDialogState(() {
+                          category = value!;
+                        });
+                      },
+                    ),
+
+                    TextField(
+                      controller: imageController,
+                      decoration: const InputDecoration(
+                        labelText: 'Image URL',
+                      ),
+                    ),
+
+                    TextField(
+                      controller: descriptionController,
+                      decoration: const InputDecoration(
+                        labelText: 'Description',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const Text('Cancel'),
+                ),
+
+                ElevatedButton(
+                  onPressed: () {
+                    final name = nameController.text.trim();
+                    final price = double.tryParse(
+                      priceController.text.trim(),
+                    );
+
+                    if (name.isEmpty || price == null || price < 0) {
+                      return;
+                    }
+
+                    final food = FoodItem(
+                      name: name,
+                      price: price,
+                      category: category,
+                      image: imageController.text.trim(),
+                      description:
+                          descriptionController.text.trim(),
+                      available: oldFood?.available ?? true,
+                    );
+
+                    if (editing) {
+                      updateFood(index, food);
+                    } else {
+                      addFood(food);
+                    }
+
+                    Navigator.pop(dialogContext);
+                  },
+                  child: const Text('Save'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+// DELIVERY PARTNER DEMO
+class DeliveryPage extends StatelessWidget {
+  final List<OrderItem> orders;
+
+  const DeliveryPage({
+    super.key,
+    required this.orders,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Delivery Partner')),
+      body: ListView(
+        padding: const EdgeInsets.all(15),
+        children: [
+          const Card(
+            child: ListTile(
+              leading: Icon(
+                Icons.delivery_dining,
+                color: Colors.green,
+                size: 35,
+              ),
+              title: Text('Delivery Dashboard'),
+              subtitle: Text('Demo Delivery Partner'),
+            ),
+          ),
+          const SizedBox(height: 10),
+          const Text(
+            'Available Orders',
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          ...orders.map(
+            (order) => Card(
+              child: ListTile(
+                title: Text('Order #${order.id}'),
+                subtitle: Text(
+                  '${order.items}\n₹${order.total} • ${order.status}',
+                ),
+                isThreeLine: true,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ADMIN DEMO
+class AdminPage extends StatelessWidget {
+  final List<OrderItem> orders;
+  final List<FoodItem> foods;
+
+  const AdminPage({
+    super.key,
+    required this.orders,
+    required this.foods,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final sales = orders.fold<double>(
+      0,
+      (sum, order) => sum + order.total,
+    );
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Admin Dashboard')),
+      body: ListView(
+        padding: const EdgeInsets.all(15),
+        children: [
+          dashboardCard(
+            'Total Food Items',
+            '${foods.length}',
+            Icons.restaurant,
+          ),
+          dashboardCard(
+            'Total Orders',
+            '${orders.length}',
+            Icons.shopping_bag,
+          ),
+          dashboardCard(
+            'Demo Sales',
+            '₹${sales.toStringAsFixed(2)}',
+            Icons.currency_rupee,
+          ),
+          const SizedBox(height: 20),
+          const Text(
+            'All Orders',
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          ...orders.map(
+            (order) => ListTile(
+              title: Text('Order #${order.id}'),
+              subtitle: Text(order.status),
+              trailing: Text('₹${order.total}'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget dashboardCard(
+    String title,
+    String value,
+    IconData icon,
+  ) {
+    return Card(
+      child: ListTile(
+        leading: Icon(icon, color: Colors.green, size: 32),
+        title: Text(title),
+        trailing: Text(
+          value,
+          style: const TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// OTHER SERVICES
+class ServicePage extends StatelessWidget {
+  final String title;
+  final IconData icon;
+
+  const ServicePage({
+    super.key,
+    required this.title,
+    required this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(title)),
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              icon,
+              size: 90,
+              color: Colors.green,
+            ),
+            const SizedBox(height: 20),
+            Text(
+              title,
+              style: const TextStyle(
+                fontSize: 25,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 10),
+            const Text('Coming Soon'),
+            const SizedBox(height: 20),
+            const Text(
+              'GoBel Demo Service',
+              style: TextStyle(color: Colors.grey),
+            ),
+          ],
+        ),
       ),
     );
   }
